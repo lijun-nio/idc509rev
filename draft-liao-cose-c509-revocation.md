@@ -67,6 +67,7 @@ normative:
   I-D.ietf-cose-cbor-encoded-cert:
   STIR-OCSP: I-D.ietf-stir-certificates-ocsp
   IANA.cose:
+  IANA.cbor-encoded-x509-c509:
   IANA.tls-extensiontype-values:
 
 informative:
@@ -209,6 +210,8 @@ int16 = -32768..32767
 
 IntAlgorithmIdentifier = int16
 
+COSEHashAlgorithm = int16
+
 IntExtension = ( extensionID: IntExtensionID,
                  extensionValue: Defined )
 
@@ -221,11 +224,21 @@ IntExtensions = [ * IntExtension ]
 
 The CDDL definitions in this document are split into three files: `c509common.cddl` (the definitions above), `c509crl.cddl` ({{c509crl}}), and `c509ocsp.cddl` ({{c509ocsp}}).  Both `c509crl.cddl` and `c509ocsp.cddl` depend on `c509common.cddl` and on the types imported from {{I-D.ietf-cose-cbor-encoded-cert}} and {{RFC9360}}.
 
-`IntAlgorithmIdentifier` is the `int`-only instantiation of `AlgorithmIdentifier` from {{I-D.ietf-cose-cbor-encoded-cert}}.  It is used throughout this document wherever an algorithm identifier appears in the wire encoding.
+`IntAlgorithmIdentifier` is an integer algorithm identifier.  It is used in this document for signature algorithm identifiers, such as the `signatureAlgorithm` and `sigIdentifier` fields, and for public key algorithm identifiers in `pubKeyAlgIdentifiers`.  A signature algorithm identifier MUST be a value from the "C509 Signature Algorithms" registry {{IANA.cbor-encoded-x509-c509}} that identifies an actual signature algorithm producing a signature value.  In particular, `id-alg-unsigned` (5) and the static Diffie-Hellman proof-of-possession algorithms (14, 15, and 16) MUST NOT be used.  Public key algorithm identifiers are taken from the "C509 Public Key Algorithms" registry {{IANA.cbor-encoded-x509-c509}}.
 
-`IntExtension` is the instantiation of `Extension` from {{I-D.ietf-cose-cbor-encoded-cert}} with an integer `extensionID`.  As in C509 certificates ({{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.10}}), the absolute value of `extensionID` is the value from the "C509 Extensions" registry, and its sign indicates whether the extension is critical: critical extensions are encoded with a negative sign and non-critical extensions with a positive sign.  It is used throughout this document wherever a single extension appears in the wire encoding.
+`COSEHashAlgorithm` is an `int16` whose value is a hash algorithm identifier from the "COSE Algorithms" registry {{IANA.cose}}.  It is used for the `hashAlgorithm` field of C509 OCSP requests and responses; see {{hash-algs}}.
+
+`IntExtension` is the instantiation of `Extension` from {{I-D.ietf-cose-cbor-encoded-cert}} with an integer `extensionID`.  As in C509 certificates ({{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.10}}), the absolute value of `extensionID` identifies the extension in the namespace of the "C509 Extensions" registry, and its sign indicates whether the extension is critical: critical extensions are encoded with a negative sign and non-critical extensions with a positive sign.  It is used throughout this document wherever a single extension appears in the wire encoding.
 
 `IntExtensions` is the instantiation of `Extensions` from {{I-D.ietf-cose-cbor-encoded-cert}} where all embedded `Extension` entries are `IntExtension` entries.  An `IntExtensions` field with no extensions is encoded as an empty array.
+
+This document supports only the integer form of `extensionID`.  The unwrapped CBOR OID form of `extensionID` that C509 certificates permit ({{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.10}}) is not supported for C509 CRLs or C509 OCSP messages.  An extension can be carried only if it has an integer identifier and a value encoding applicable to CRLs or OCSP.  The identifier is not limited to registered values; values in the Private Use and Future Use ranges of the "C509 Extensions" registry may also be used.
+
+Within one `IntExtensions` value, the absolute value of each `extensionID` MUST be unique.  That is, the same extension MUST NOT appear more than once in one `IntExtensions` value, irrespective of its criticality.  A receiver MUST reject an `IntExtensions` value that violates this rule.
+
+The same extension, identified by the absolute value of `extensionID`, MAY appear at multiple levels where its definition permits it.  For a given issuer or certificate, the receiver MUST use the occurrence at the lowest applicable level, including its value and criticality; that occurrence overrides occurrences at higher levels only within its scope.  In a C509 CRL, the per-issuer `PerIssuerRevokedCerts.extensions` takes precedence over `crlExtensions`.  In a Basic OCSP request, `SingleCertRequest.extensions` takes precedence over `PerIssuerOCSPRequest.extensions`, which takes precedence over the request-level `extensions`.  In a Basic OCSP response, `SingleCertResponse.extensions` takes precedence over `PerIssuerOCSPResponse.extensions`, which takes precedence over the response-level `extensions`.  The Simple OCSP request and response each have only one `extensions` field, so there is no precedence between levels in those messages.  This rule does not permit an extension to appear at a level where its definition prohibits it.  The critical-extension processing requirements below apply to every occurrence, including one overridden for a particular issuer or certificate.
+
+A receiver MAY ignore an unrecognized non-critical extension.  If a critical extension at any level is unrecognized or cannot be processed, the receiver MUST NOT use the entire C509 CRL or OCSP response to determine the status of any certificate.  For a C509 OCSP request, the responder MUST reject the entire request and SHOULD return a `C509ErrorOCSPResponse` with `responseStatus` set to `malformedRequest` (1).  This CRL behavior follows {{RFC5280, Sections 5.2 and 5.3}}; the same treatment is applied to C509 OCSP messages.
 
 # Encoding of Time Fields {#time-encoding}
 
@@ -312,7 +325,7 @@ Future specifications may define additional types by assigning new integer value
 
 ### signatureAlgorithm
 
-Encoded identically to the `int` choice of `issuerSignatureAlgorithm` in C509 certificates (see {{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.3}}).  Algorithm integer values are from the same registry used for C509 certificates.
+The `signatureAlgorithm` field is an integer identifying the algorithm used to compute `signatureValue`.  It MUST identify an actual signature algorithm in the "C509 Signature Algorithms" registry, as specified in {{common-types}}.
 
 Unlike in {{RFC5280}}, where the signature algorithm appears outside the `TBSCertList` and is therefore not covered by the CRL signature, `signatureAlgorithm` is part of `CRLInfoData` within `TBSCertList` and is therefore covered by the signature.  This prevents algorithm-substitution attacks on the CRL.
 
@@ -328,6 +341,8 @@ This document defines the encoding of `name` for the following certificate types
 - `type` = 0 (X509): `name` is a byte string containing the DER-encoded ({{X.690}}) X.501 `Name` ({{RFC5280, Section 4.1.2.4}}).
 - `type` = 4 (C509): `name` is a `Name` as defined in {{I-D.ietf-cose-cbor-encoded-cert}}.
 
+A CBOR re-encoded X.509 certificate (`c509CertificateType` = 3) is treated as an X.509 certificate: its `NameVariant` uses `type` = 0 and the DER-encoded X.501 name of the corresponding X.509 certificate.  A natively signed C509 certificate (`c509CertificateType` = 2) uses `type` = 4.
+
 For any other certificate type that defines names, the name is encoded as follows, unless the specification of that certificate type defines otherwise: if the certificate type is CBOR-encoded, `name` is the CBOR data item that represents the name in the certificate; otherwise, `name` is a byte string containing the name in the original encoding of the certificate type.
 
 A receiver that does not support the certificate type indicated by `type` cannot interpret `name`.  It MUST NOT match such a `NameVariant` with any certificate.
@@ -336,7 +351,7 @@ A receiver that does not support the certificate type indicated by `type` cannot
 
 The `authoritySubject` and `authorityKeyIdentifier` fields identify the CRL authority.
 
-The `authoritySubject` field identifies the subject of the CRL issuer as a `NameVariant` ({{name-variant}}).  Its `type` is the type of the CRL issuer's certificate, and its `name` is the `subject` field of that certificate.  For example, when the CRL is issued by a C509 CA, `authoritySubject` is `[4, subject]`, where `subject` is identical to the `subject` field of the authority C509 certificate.  When the CRL is issued by an X.509 CA (e.g., in a hybrid deployment where a legacy CA issues a C509-format CRL), `authoritySubject` is `[0, subject]`, where `subject` is a byte string containing the DER-encoded `subject` field of the issuing X.509 CA certificate.
+The `authoritySubject` field identifies the subject of the CRL issuer as a `NameVariant` ({{name-variant}}).  Its `type` identifies the type of the CRL issuer's certificate, and its `name` is the subject name of that certificate.  For example, when the CRL is issued by a CA with a natively signed C509 certificate, `authoritySubject` is `[4, subject]`, where `subject` is identical to the `subject` field of the authority certificate.  When the CRL is issued by an X.509 CA (e.g., in a hybrid deployment where a legacy CA issues a C509-format CRL), `authoritySubject` is `[0, subject]`, where `subject` is a byte string containing the DER-encoded `subject` field of the issuing X.509 CA certificate.  A CBOR re-encoded X.509 certificate uses the subject name of the corresponding DER-encoded X.509 certificate.
 
 The `authorityKeyIdentifier` field is identical to the value of the authority's `subjectKeyIdentifier` extension.  This field corresponds to the X.509 CRL extension `authorityKeyIdentifier` ({{RFC5280, Section 5.2.1}}).  It is promoted to a dedicated field because it MUST be present in conforming X.509 CRLs and because making it explicit simplifies the structure and reduces encoded size compared to representing it as a generic extension.
 
@@ -370,7 +385,9 @@ The `reasonCode` ENUMERATED value is encoded as one unsigned byte.  The byte val
 | 0x0A | aACompromise           |
 {: #tab-reasoncode title="reasonCode encoding"}
 
-`removeFromCRL` (enumeration value 0x08) is not encoded in `revokedCerts`.  Certificates removed from the CRL are instead indicated in the `removedFromCRLCerts` field of `PerIssuerRevokedCerts`.
+`removeFromCRL` (enumeration value 0x08) is not a revocation reason in this encoding and MUST NOT be used in `revokedCerts` or `RevokedInfo.revocationReason`.  Certificates removed from a CRL are instead indicated in the `removedFromCRLCerts` field of `PerIssuerRevokedCerts`.
+
+Other reason code values not listed in {{tab-reasoncode}} may be defined in the future.  A receiver MUST NOT reject a CRL or OCSP response solely because it does not recognize a reason code.  It MUST treat a certificate listed in `revokedCerts` or represented by `RevokedInfo` as revoked even if its reason code is unrecognized.
 
 ### revokedCertsList and PerIssuerRevokedCerts {#revoked-certs-list}
 
@@ -401,21 +418,23 @@ The `revokedCertsList` field is either a CBOR array of one or more `PerIssuerRev
 
 Since each `PerIssuerRevokedCerts` entry identifies its issuer by a `NameVariant` ({{name-variant}}), a single C509 CRL may contain entries for certificates of different types.  For example, a CRL may contain one `PerIssuerRevokedCerts` entry for C509 certificates and one for X.509 certificates.  All certificates covered by one `PerIssuerRevokedCerts` entry are of the type indicated by the `type` of its `issuer`, or of `authoritySubject` if `issuer` is `null`; certificates of different types are listed in separate entries.
 
+A given issuer, identified by the effective `NameVariant` (`authoritySubject` when `issuer` is `null`, otherwise `issuer`), MUST NOT appear in more than one `PerIssuerRevokedCerts` entry.  Within an entry, a serial number MUST NOT appear more than once in `revokedCerts` or `removedFromCRLCerts`, or appear in both fields.  A receiver MUST reject a CRL that violates these requirements.
+
 Each `PerIssuerRevokedCerts` entry describes revoked certificates for one issuer using the following fields:
 
-- The `issuer` field identifies the issuer of the certificates covered by this `PerIssuerRevokedCerts` entry as a `NameVariant` ({{name-variant}}).  Its `type` is the type of the covered certificates, and its `name` is their `issuer` field.  For example, when the covered certificates are C509 certificates, `issuer` is `[4, name]`, where `name` is identical to the `issuer` field of the covered C509 certificates; when they are X.509 certificates, `issuer` is `[0, name]`, where `name` is a byte string containing the DER-encoded `issuer` field of the covered X.509 certificates.  If the issuer is identical to the CRL's `authoritySubject` field, it MUST be encoded as CBOR `null`.
+- The `issuer` field identifies the issuer of the certificates covered by this `PerIssuerRevokedCerts` entry as a `NameVariant` ({{name-variant}}).  Its `type` identifies the type of the covered certificates, and its `name` is their issuer name.  For a C509 certificate whose `issuer` field is `null`, the issuer name is its `subject` field.  For example, when the covered certificates are natively signed C509 certificates, `issuer` is `[4, name]`, where `name` is their C509 issuer name; when they are X.509 certificates, `issuer` is `[0, name]`, where `name` is a byte string containing their DER-encoded X.501 issuer name.  A CBOR re-encoded X.509 certificate uses the issuer name of the corresponding DER-encoded X.509 certificate.  If the issuer is identical to the CRL's `authoritySubject` field, it MUST be encoded as CBOR `null`.
 
 - The `revokedCertsControl` field defines the controls for interpreting `removedFromCRLCerts` and `revokedCerts`.  If either `removedFromCRLCerts` or `revokedCerts` is non-`null`, `revokedCertsControl` MUST NOT be `null`.  If both `removedFromCRLCerts` and `revokedCerts` are `null`, `revokedCertsControl` MUST be `null` to reduce CRL size.
 
-  - The `flags` field is an unsigned integer encoding boolean control bits for `crlType = 0`: bit 0 indicates whether entries in `revokedCerts` are sorted in ascending order by the integer value of the certificate serial number; bit 1 indicates whether each entry contains a reason code.  Bits 2 and higher are reserved for `crlType = 0` and MUST be zero and MUST be ignored by receivers.  Future `crlType` values defined in successor documents may assign additional bit meanings.
+  - The `flags` field is an unsigned integer encoding boolean control bits for `crlType = 0`: bit 0 indicates whether entries in both `revokedCerts` and `removedFromCRLCerts` are sorted in strictly ascending order by the integer value of the certificate serial number; bit 1 indicates whether each revoked entry contains a reason code.  Bits 2 and higher are reserved for `crlType = 0` and MUST be zero and MUST be ignored by receivers.  Future `crlType` values defined in successor documents may assign additional bit meanings.
 
-  - The `serialNumberLength` field defines the length, in bytes, of a certificate serial number.  It MUST be greater than 0.  It is the smallest value that can encode all certificate serial numbers without leading zeros.
+  - The `serialNumberLength` field defines the length, in bytes, of each certificate serial number.  It MUST be the smallest positive number of bytes that can encode the largest serial number across both `revokedCerts` and `removedFromCRLCerts`.
 
     Each certificate serial number is encoded as a fixed-length big-endian integer of length `serialNumberLength`.  If the encoded value is shorter than `serialNumberLength`, it is left-padded with zeros.
 
-  - The `dateLength` field defines the length, in bytes, of the big-endian encoded revocation-date offset relative to `baseDate`.  A value of 0 means that no revocation date is included in `revokedCerts` entries.  This is permitted in C509-native deployments where the revocation date is not required -- for example, when minimizing revocation data is more important than recording the revocation time.  Implementations that need to convert a C509 CRL to an RFC 5280 DER-encoded CRL MUST set `dateLength` to a non-zero value, since {{RFC5280, Section 5.1}} requires a `revocationDate` in every CRL entry.  When `dateLength` is non-zero, the offset MUST fit within the specified byte length without leading zero bytes.
+  - The `dateLength` field defines the length, in bytes, of each big-endian revocation-date or removal-date offset relative to `baseDate`.  A value of 0 means that no dates are included in either list.  This is permitted in C509-native deployments where the dates are not required -- for example, when minimizing revocation data is more important than recording the time.  Implementations that need to convert a C509 CRL to an RFC 5280 DER-encoded CRL MUST set `dateLength` to a non-zero value, since {{RFC5280, Section 5.1}} requires a `revocationDate` in every CRL entry.  When `dateLength` is non-zero, it MUST be the smallest positive number of bytes that can encode the largest offset across both lists; if all offsets are zero, it MUST be 1.  Each offset is left-padded with zero bytes as needed to reach `dateLength`.
 
-  - The `baseDate` field is a reference time used to compute revocation and removal dates, encoded as described in {{time-encoding}}.  It MUST be greater than or equal to the issuer certificate's `notBefore`, which ensures that all stored offsets are non-negative.  It is RECOMMENDED to set `baseDate` to the earliest revocation date and removal-from-CRL date among all entries in this CRL, as this minimizes the magnitude of stored offsets and reduces encoding size.  Any time between the issuer certificate's `notBefore` (inclusive) and that earliest date (inclusive) is a conformant value.  Revocation dates in `revokedCerts` and removal dates in `removedFromCRLCerts` are stored as non-negative offsets, in seconds, from `baseDate`.
+  - The `baseDate` field is a reference time used to compute revocation and removal dates, encoded as described in {{time-encoding}}.  When `dateLength` is non-zero, `baseDate` MUST NOT be later than the earliest revocation or removal date in the two lists of this `PerIssuerRevokedCerts` entry.  It is RECOMMENDED to set it to that earliest date, as this minimizes the magnitude of stored offsets and reduces encoding size.  The dates are stored as non-negative offsets, in seconds, from `baseDate`.  When `dateLength` is 0, `baseDate` MUST be 0 and receivers MUST ignore it.
 
 - The `extensions` field contains per-issuer extensions.
 
@@ -428,37 +447,49 @@ Each `PerIssuerRevokedCerts` entry describes revoked certificates for one issuer
 
   The revocation date for a given entry is recovered by adding the stored offset to `baseDate`.  When `dateLength` is 0, no revocation date is stored and no date recovery is possible.
 
-  Revoked-certificate entries have a fixed length.  If bit 0 of `flags` is set, entries are sorted in ascending order, enabling binary search for a given serial number in O(log(n)) time.
+  Revoked-certificate entries have a fixed length.  If bit 0 of `flags` is set, entries MUST be sorted in strictly ascending order by serial number, enabling binary search for a given serial number in O(log(n)) time.
 
 - The `removedFromCRLCerts` field contains a concatenated byte sequence of entries for certificates removed from the CRL since publication of the CRL with `crlNumber = baseCrlNumber`.  Each entry is the concatenation of:
   - a big-endian encoded certificate serial number of length `serialNumberLength`; and
   - a big-endian encoded removal-date offset from `baseDate`, in seconds, of length `dateLength` (absent when `dateLength` is 0).
 
-  If there are no entries, this field MUST be encoded as CBOR `null` instead of a zero-length byte string.
+  If there are no entries, this field MUST be encoded as CBOR `null` instead of a zero-length byte string.  This field MUST be `null` in a full CRL (when `baseCrlNumber` is `null`); removals are only permitted in delta CRLs.
 
   The removal date for a given entry is recovered by adding the stored offset to `baseDate`.  When `dateLength` is 0, no removal date is stored and no date recovery is possible.
 
-  Removed-certificate entries have a fixed length.  If bit 0 of `flags` is set, entries are sorted in ascending order, enabling binary search for a given serial number in O(log(n)) time.
+  Removed-certificate entries have a fixed length.  If bit 0 of `flags` is set, entries MUST be sorted in strictly ascending order by serial number, enabling binary search for a given serial number in O(log(n)) time.
 
 ### CRL Extensions
 
-The `crlExtensions` field contains extensions for the CRL.  This document does not define any new CRL-level extensions.
+The `crlExtensions` field contains extensions for the CRL.  This document defines no new CRL-level extension; among the extensions defined in {{RFC5280}}, it carries only `freshestCRL` in this field (see {{ext-freshest-crl}}) and replaces several others with dedicated fields.
 
-{{tab-crlExt}} lists X.509 CRL extensions and their equivalents.
+{{tab-crlExt}} lists X.509 CRL extensions and their equivalents.  A registry value in the Code column identifies the extension by its value in the "C509 Extensions" registry; such an extension MAY appear in `crlExtensions` with that value, subject to the rules below.  A dash indicates that the extension is represented by a dedicated field or is not supported.  Extensions represented by dedicated fields or marked as not supported in this table MUST NOT be carried in either `crlExtensions` or `PerIssuerRevokedCerts.extensions`.
 
 | Code | Extension                | Reference         | Equivalent |
 |:-----|:-------------------------|:------------------| :------------------|
-| -    | authorityKeyIdentifier   | {{RFC5280, Section 5.2.1}}  | field `authorityKeyIdentifier` |
-| -    | issuerAltName            | {{RFC5280, Section 5.2.2}}  | - |
+| -    | authorityKeyIdentifier   | {{RFC5280, Section 5.2.1}}  | field `authorityKeyIdentifier` (registry value 7) |
+| -    | issuerAltName            | {{RFC5280, Section 5.2.2}}  | Not supported (registry value 25) |
 | -    | cRLNumber                | {{RFC5280, Section 5.2.3}}  | field `crlNumber` |
 | -    | deltaCRLIndicator        | {{RFC5280, Section 5.2.4}}  | field `baseCrlNumber` |
-| -    | issuingDistributionPoint | {{RFC5280, Section 5.2.5}}  | - |
-| -    | freshestCRL              | {{RFC5280, Section 5.2.6}}  | - |
-| -    | authorityInfoAccess      | {{RFC5280, Section 5.2.7}}  | - |
+| -    | issuingDistributionPoint | {{RFC5280, Section 5.2.5}}  | Not supported; an indirect CRL is represented by `authoritySubject` and the per-issuer `issuer` field (see below) |
+| 29   | freshestCRL              | {{RFC5280, Section 5.2.6}}  | extension `freshestCRL` in `crlExtensions` ({{ext-freshest-crl}}) |
+| -    | authorityInfoAccess      | {{RFC5280, Section 5.2.7}}  | Not supported (registry value 9) |
 | -    | orderedList              | OID 2.5.29.56 (ITU-T X.509, Section 9.5.2.5) | bit 0 of `flags` (ascSerialNum); - (ascRevDate) |
-| -    | toBeRevoked              | OID 2.5.29.58 (ITU-T X.509, Section 9.5.2.6) | - |
-| -    | revokedGroups            | OID 2.5.29.59 (ITU-T X.509, Section 9.5.2.7) | - |
+| -    | toBeRevoked              | OID 2.5.29.58 (ITU-T X.509, Section 9.5.2.6) | Not supported |
+| -    | revokedGroups            | OID 2.5.29.59 (ITU-T X.509, Section 9.5.2.7) | Not supported |
 {: #tab-crlExt title="CRL extensions and their equivalents"}
+
+The `authorityKeyIdentifier`, `cRLNumber`, and `deltaCRLIndicator` extensions are replaced by the `authorityKeyIdentifier`, `crlNumber`, and `baseCrlNumber` fields, respectively, and MUST NOT also be carried in `crlExtensions` or `PerIssuerRevokedCerts.extensions`.
+
+The `issuingDistributionPoint` extension is not supported.  Its `indirectCRL` function is represented structurally: `authoritySubject` identifies the CRL issuer, and each `PerIssuerRevokedCerts` entry identifies the issuer of the certificates it covers ({{revoked-certs-list}}); a per-issuer `issuer` different from the CRL's `authoritySubject` indicates an indirect CRL.  The other functions of `issuingDistributionPoint` -- restricting a CRL to a distribution point, to end-entity or CA certificates, or to a subset of reason codes ({{RFC5280, Section 5.2.5}}) -- have no equivalent.  A C509 CRL MUST NOT be used to represent a CRL with such restrictions.  A relying party MUST establish that a C509 CRL covers the certificate being checked; absence of scope information MUST NOT be interpreted as proof that a CRL is applicable.
+
+The `issuerAltName` and `authorityInfoAccess` CRL extensions are not supported and MUST NOT be carried in `crlExtensions` or `PerIssuerRevokedCerts.extensions`; the corresponding "C509 Extensions" registry values 25 and 9 are not used in CRLs.
+
+#### freshestCRL {#ext-freshest-crl}
+
+The `freshestCRL` extension identifies how delta CRL information for this full CRL is obtained.  Among the extensions defined in {{RFC5280}}, it is the only CRL-level extension that this document carries in `crlExtensions`; the others are replaced by dedicated fields or are not supported ({{tab-crlExt}}).  The extension identifier is the "C509 Extensions" registry value 29.
+
+The extension MUST be encoded as a non-critical extension, i.e., `extensionID` MUST be 29 and MUST NOT be -29, and it MUST NOT appear in a delta CRL ({{RFC5280, Section 5.2.6}}).  The extension value is the `FreshestCRL` value defined for C509 certificates ({{I-D.ietf-cose-cbor-encoded-cert, Section 3.3}}), with the following restriction: in each `DistributionPointName`, the `reasons` and `cRLIssuer` fields MUST be `null`, because only the `fullName` field is meaningful in a CRL ({{RFC5280, Section 5.2.6}}).  The text-string shorthand for a single full name MAY also be used.  Each distribution point name identifies a location at which a delta CRL with the same scope as this CRL can be obtained.
 
 ### Per-Issuer Extensions
 
@@ -486,15 +517,19 @@ The value is encoded as described in {{time-encoding}}.  When this extension is 
 
 ### CRL Entry Extensions
 
-{{tab-crlEntryExt}} lists X.509 CRL entry extensions.  No corresponding extension is defined in this document.
+{{tab-crlEntryExt}} lists X.509 CRL entry extensions.  No corresponding extension is defined in this document; the information they carry is either represented by fields or not supported.
 
 | Code | Extension           | Reference         | Equivalent |
 |:-----|:--------------------|:------------------| :------------------|
 | -    | reasonCode          | {{RFC5280, Section 5.3.1}} / ITU-T X.509, Section 9.6.2.1  | fields `removedFromCRLCerts` and `revokedCerts` |
-| -    | holdInstructionCode | {{RFC3280, Section 5.3.2}} / ITU-T X.509, Section 9.6.2.2  | - |
-| -    | invalidityDate      | {{RFC5280, Section 5.3.2}} / ITU-T X.509, Section 9.6.2.3  | - |
+| -    | holdInstructionCode | {{RFC3280, Section 5.3.2}} / ITU-T X.509, Section 9.6.2.2  | Not supported |
+| -    | invalidityDate      | {{RFC5280, Section 5.3.2}} / ITU-T X.509, Section 9.6.2.3  | Not supported; used as the revocation date when it precedes the revocation date (see below) |
 | -    | certificateIssuer   | {{RFC5280, Section 5.3.3}} / ITU-T X.509, Section 9.6.2.4  | field `issuer` within `PerIssuerRevokedCerts` |
 {: #tab-crlEntryExt title="CRL entry extensions defined for X.509 CRLs"}
+
+The `reasonCode` extension is represented by the optional reason byte in the `revokedCerts` entries and by the `removedFromCRLCerts` field ({{reasoncode-encoding}}); the `certificateIssuer` extension is represented by the per-issuer grouping ({{revoked-certs-list}}).  The `holdInstructionCode` extension is not supported.  The `invalidityDate` extension is not carried separately because a `revokedCerts` entry carries a single date; its value is folded into the revocation date as follows.
+
+When an X.509 CRL entry carries an `invalidityDate` that precedes its `revocationDate`, the `invalidityDate` MUST be used as the revocation date in the corresponding C509 CRL entry.  The same rule applies when translating an OCSP revoked status carrying an `invalidityDate`: use the earlier date as `revocationTime`.  A C509 issuer or OCSP responder that knows an invalidity date earlier than the date on which it processed the revocation SHOULD use the invalidity date as the revocation date.  Because the original dates cannot both be retained, this mapping is not reversible.
 
 ### signatureValue
 
@@ -533,7 +568,7 @@ To ensure interoperability, implementations of C509 OCSP MUST support the follow
 
 ## Hash Algorithms {#hash-algs}
 
-The `hashAlgorithm` field of C509 OCSP requests and responses identifies the hash algorithm used to compute the certificate hashes (`issuerCertHash`, `requestorCertHash`, and `responderCertHash`) within the enclosing structure.  Its value is the integer identifier of a hash algorithm from the "COSE Algorithms" registry {{IANA.cose}}, e.g., -16 for SHA-256, -43 for SHA-384, and -44 for SHA-512 {{RFC9054}}.  Any hash algorithm in that registry can be used, subject to the restrictions below; for example, SHA3-256 or SM3 can be used once they are registered.
+The `hashAlgorithm` field of C509 OCSP requests and responses, of type `COSEHashAlgorithm` ({{common-types}}), identifies the hash algorithm used to compute the certificate hashes (`issuerCertHash`, `requestorCertHash`, and `responderCertHash`) within the enclosing structure.  Its value is the integer identifier of a hash algorithm from the "COSE Algorithms" registry {{IANA.cose}}, e.g., -16 for SHA-256, -43 for SHA-384, and -44 for SHA-512 {{RFC9054}}.  Any hash algorithm in that registry can be used, subject to the restrictions below; for example, SHA3-256 or SM3 can be used once they are registered.
 
 The hash algorithm MUST produce an output whose length is at least that of the `HashedId` values derived from it (see {{cert-identification}}).  SHA-256/64 (-15) MUST NOT be used.  Other truncated hash algorithms, such as SHA-512/256 (-17), SHOULD NOT be used: this document already defines the truncated identifier `HashedId`, so using a truncated hash algorithm provides no benefit.  SHA-1 (-14) MUST NOT be used either, since it is not collision resistant.  For SHAKE128 (-18) and SHAKE256 (-45), the output length is as specified in {{RFC9054}}, i.e., 256 and 512 bits, respectively.  For an extendable-output function whose output length is not fixed by its registration, such as TurboSHAKE128 (-261) and TurboSHAKE256 (-262) {{RFC9861}}, the output length is the length of the `HashedId` being computed.
 
@@ -548,7 +583,7 @@ HashedId = bytes .size (8..64)
 ~~~~~~~~~~~
 {: sourcecode-name="c509ocsp.cddl"}
 
-The sender chooses the length of a `HashedId`; it MUST NOT be longer than the output of the hash algorithm.  The length is a trade-off between message size and collision resistance; see {{sec-truncated-hash}}.  A receiver compares a received `HashedId` with a certificate by computing the hash value of the certificate using `hashAlgorithm` and comparing its leading bytes, as many as the received `HashedId` has, with the received `HashedId`.  An OCSP responder MUST use in a response the same `issuerCertHash` value as in the corresponding request.
+The sender chooses the length of a `HashedId`; it MUST NOT be longer than the output of the hash algorithm.  The length is a trade-off between message size and collision resistance; see {{sec-truncated-hash}}.  A receiver compares a received `HashedId` with a certificate by computing the hash value of the certificate using `hashAlgorithm` and comparing its leading bytes, as many as the received `HashedId` has, with the received `HashedId`.  When responding to a request, an OCSP responder MUST use the same `hashAlgorithm` value and the same `issuerCertHash` value as in the request.  In particular, the responder MUST compute `responderCertHash` using the request's `hashAlgorithm`.  A client receiving a response to a request MUST reject it if its `hashAlgorithm` or the relevant `issuerCertHash` does not match the request.
 
 ## Certificate Chains {#cert-chain-variant}
 
@@ -565,6 +600,8 @@ CertChainVariant = [
 - The `type` field identifies the certificate type.  Its value is taken from the "TLS Certificate Types" registry {{IANA.tls-extensiontype-values}}.
 - The `chain` field contains the ordered certificate chain, starting with the signer's certificate, encoded as determined by `type`.
 
+When a `CertChainVariant` is carried in `requestorCerts` or `responderCerts`, the first certificate in `chain` MUST be the certificate identified by `requestorCertHash` or `responderCertHash`, respectively, computed using the enclosing `hashAlgorithm`.
+
 This document defines the encoding of `chain` for the following certificate types:
 
 - `type` = 0 (X509): `chain` is a `COSE_X509` ({{RFC9360}}) containing an ordered chain of X.509 certificates.
@@ -579,7 +616,7 @@ A receiver that does not support the certificate type indicated by `type` cannot
 The certificate whose status is requested or reported is identified by `issuerCertHash` together with its serial number, carried in the `serialNumber` field.
 
 ~~~~~~~~~~~ cddl
-SerialNumber = bytes .size (1..20)
+SerialNumber = bytes .size (1..20)  ; no leading zero byte
 ~~~~~~~~~~~
 {: sourcecode-name="c509ocsp.cddl"}
 
@@ -589,7 +626,7 @@ For a C509 certificate, `serialNumber` is the `certificateSerialNumber` of the c
 
 For an X.509 certificate, the serial number is an ASN.1 INTEGER ({{RFC5280, Section 4.1.2.2}}).  Its DER encoding is two's complement and therefore contains a leading zero byte when the most-significant bit of the value is set.  This leading zero byte is not part of `serialNumber`: the value is the contents octets of the DER-encoded INTEGER with a leading zero byte removed (if present).  For example, the DER-encoded serial number `02 03 00 8F 01` gives `serialNumber` `h'8F01'`, and the DER-encoded serial number `02 02 0F 01` gives `serialNumber` `h'0F01'`.
 
-{{RFC5280, Section 4.1.2.2}} requires serial numbers to be positive.  A non-conforming X.509 certificate with serial number zero (DER-encoded `02 01 00`) would result in an empty `serialNumber`, which is not a valid `SerialNumber`.  An OCSP responder MUST reject a request with an invalid `serialNumber` by returning a `C509ErrorOCSPResponse` with `responseStatus` set to `malformedRequest` (1).
+{{RFC5280, Section 4.1.2.2}} requires serial numbers to be positive.  A non-conforming X.509 certificate with serial number zero (DER-encoded `02 01 00`) would result in an empty `serialNumber`, which is not a valid `SerialNumber`.  A `serialNumber` MUST NOT be empty and MUST NOT contain a leading zero byte.  An OCSP responder MUST reject a request with an invalid `serialNumber`, including an empty `serialNumber` or one with a leading zero byte, by returning a `C509ErrorOCSPResponse` with `responseStatus` set to `malformedRequest` (1).
 
 As in the `CertID` of {{RFC6960}}, the serial number is carried in plain form and is not hashed.  Serial numbers are not secret, and an unsalted hash would not prevent an observer with a set of candidate serial numbers from identifying the queried certificate (see {{sec-privacy}}).  The plain serial number is at most 20 bytes long, lets an OCSP responder look up the certificate directly, and cannot collide.
 
@@ -604,7 +641,7 @@ C509OCSPRequest = C509BasicOCSPRequest /
 C509BasicOCSPRequest = [
   ocspRequestType    : 1, ; int16
   signatureAlgorithm : IntAlgorithmIdentifier / null, ; null=unsigned
-  hashAlgorithm      : IntAlgorithmIdentifier,
+  hashAlgorithm      : COSEHashAlgorithm,
   nonce              : bytes .size (16..128) / null,
   extensions         : IntExtensions,
   requests           : PerIssuerOCSPRequests,
@@ -617,7 +654,7 @@ C509BasicOCSPRequest = [
 
 C509SimpleOCSPRequest = [
   ocspRequestType    : 2, ; int16
-  hashAlgorithm      : IntAlgorithmIdentifier,
+  hashAlgorithm      : COSEHashAlgorithm,
   nonce              : bytes .size (16..128) / null,
   issuerCertHash     : HashedId,
   serialNumber       : SerialNumber,
@@ -680,13 +717,13 @@ Each `SingleCertRequest` contains:
 `C509BasicOCSPRequest` is used for both unsigned and signed requests.  A request is signed if and only if `signatureAlgorithm` is not `null`.  An unsigned request ends with the `requests` field; a signed request additionally contains the fields `requestorCertHash`, `requestorCerts`, and `signatureValue`.  An OCSP responder MUST reject a request in which `signatureAlgorithm` is `null` and these fields are present, or in which `signatureAlgorithm` is not `null` and these fields are absent, by returning a `C509ErrorOCSPResponse` with `responseStatus` set to `malformedRequest` (1).
 
 - The `ocspRequestType` field MUST be 1.
-- The `signatureAlgorithm` field specifies the signature algorithm, as defined in {{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.3}}, or MUST be `null` if the request is unsigned.  It is placed before the other fields, and not in the group of fields present only in a signed request, so that a receiver knows the signature algorithm before processing the signed data, which allows one-pass signature verification.
+- The `signatureAlgorithm` field specifies the signature algorithm from the "C509 Signature Algorithms" registry, subject to the requirements in {{common-types}}, or MUST be `null` if the request is unsigned.  It is placed before the other fields, and not in the group of fields present only in a signed request, so that a receiver knows the signature algorithm before processing the signed data, which allows one-pass signature verification.
 - The `hashAlgorithm` field specifies the hash algorithm used to compute `issuerCertHash` and, in a signed request, `requestorCertHash`.  The algorithm is encoded as specified in {{hash-algs}}.
 - The `nonce` field contains the request nonce, or MUST be `null` when no nonce is present.  The nonce MUST be generated by a cryptographically strong pseudorandom number generator and MUST be between 16 and 128 bytes long.  An OCSP responder MUST reject a request whose nonce is shorter than 16 bytes or longer than 128 bytes by returning a `C509ErrorOCSPResponse` with `responseStatus` set to `malformedRequest` (1).
 - The `extensions` field contains request-level extensions; see {{ocsp-extensions}}.
 - The `requests` field is a list of `PerIssuerOCSPRequest` entries, each grouping target certificates by issuer; see {{per-issuer-requests}}.
 - The `requestorCertHash` field, present only in a signed request, is a hash of the signer's certificate, computed using `hashAlgorithm`.
-- The `requestorCerts` field, present only in a signed request, contains the ordered certificate chain of the signer as a `CertChainVariant` ({{cert-chain-variant}}), so that the receiver can verify the identity of the requestor, or MUST be `null` if no certificates are transported.
+- The `requestorCerts` field, present only in a signed request, contains the ordered certificate chain of the signer as a `CertChainVariant` ({{cert-chain-variant}}), so that the receiver can verify the identity of the requestor, or MUST be `null` if no certificates are transported.  The first certificate in `requestorCerts`, when present, MUST be the certificate identified by `requestorCertHash`.  An OCSP responder MUST reject a request in which the hash of that certificate, computed using `hashAlgorithm`, does not match `requestorCertHash`, by returning a `C509ErrorOCSPResponse` with `responseStatus` set to `malformedRequest` (1).
 - The `signatureValue` field, present only in a signed request, is the signature computed over the CBOR Sequence of all elements of the `C509BasicOCSPRequest` array except `signatureValue`, i.e., from `ocspRequestType` to `requestorCerts`.
 
 #### C509SimpleOCSPRequest {#C509SimpleOCSPRequest}
@@ -698,7 +735,7 @@ Each `SingleCertRequest` contains:
 - The `nonce` field is as defined for `C509BasicOCSPRequest` ({{C509BasicOCSPRequest}}).
 - The `issuerCertHash` field identifies the issuer of the target certificate; see {{issuer-hash-id}}.
 - The `serialNumber` field is the certificate serial number of the target certificate; see {{cert-serial-number}}.
-- The `extensions` field contains request-level extensions; see {{ocsp-extensions}}.
+- The `extensions` field carries both request-level and single-request extensions, because the request targets exactly one certificate; see {{ocsp-extensions}}.
 
 ### PEM Representation
 
@@ -729,7 +766,7 @@ C509ErrorOCSPResponse = [
 TBSBasicOCSPResponse = (
   ocspResponseType   : 1, ; int16
   signatureAlgorithm : IntAlgorithmIdentifier,
-  hashAlgorithm      : IntAlgorithmIdentifier,
+  hashAlgorithm      : COSEHashAlgorithm,
   nonce              : bytes .size (16..128) / null,
   responderCertHash  : HashedId,
   producedAt         : ~time,
@@ -746,7 +783,7 @@ C509BasicOCSPResponse = [
 TBSSimpleOCSPResponse = (
   ocspResponseType   : 2, ; int16
   signatureAlgorithm : IntAlgorithmIdentifier,
-  hashAlgorithm      : IntAlgorithmIdentifier,
+  hashAlgorithm      : COSEHashAlgorithm,
   nonce              : bytes .size (16..128) / null,
   responderCertHash  : HashedId,
   issuerCertHash     : HashedId,
@@ -812,9 +849,11 @@ If the OCSP responder cannot process the OCSP query, it returns a `C509ErrorOCSP
 | 6   | unauthorized       |
 {: #tab-respstatus title="responseStatus values"}
 
+`successful` is not represented by a `responseStatus` value: a successful response is a `C509BasicOCSPResponse` or a `C509SimpleOCSPResponse`.  In particular, a sender MUST NOT use `responseStatus` 0 in a `C509ErrorOCSPResponse`.  The values in {{tab-respstatus}} are the only values defined for `responseStatus` in this document; other error values may be defined in the future.  A receiver MUST treat an unrecognized `responseStatus` as an error and MUST NOT derive certificate status from it.  A `C509ErrorOCSPResponse`, including one with `responseStatus` 0, MUST NOT be interpreted as a successful response.
+
 #### C509BasicOCSPResponse
 
-The `ocspResponseType` field of `C509BasicOCSPResponse` is 1, distinguishing it from `C509ErrorOCSPResponse` and `C509SimpleOCSPResponse`.  It corresponds to `BasicOCSPResponse` in {{RFC6960}}.
+The `ocspResponseType` field of `C509BasicOCSPResponse` is 1, distinguishing it from `C509ErrorOCSPResponse` and `C509SimpleOCSPResponse`.  It corresponds to `BasicOCSPResponse` in {{RFC6960}}.  When responding to a request, the `hashAlgorithm` field MUST have the same value as in that request.
 
 `TBSBasicOCSPResponse` is the group of fields to be signed. The `signatureValue` field is the only field outside the signed group.  Covering `signatureAlgorithm` and `responderCerts` within the signed content prevents algorithm-substitution and certificate-chain substitution attacks; this design goes beyond the protections offered by the DER-encoded `BasicOCSPResponse` defined in {{RFC6960}}.
 
@@ -825,8 +864,8 @@ The `ocspResponseType` field of `C509BasicOCSPResponse` is 1, distinguishing it 
 `TBSSimpleOCSPResponse` is the group of fields to be signed.  The `signatureValue` field is the only field outside the signed group.  Covering `signatureAlgorithm`, `responderCertHash`, and `responderCerts` within the signed content prevents algorithm-substitution and certificate-chain substitution attacks.
 
 - The `ocspResponseType` field MUST be 2, which discriminates `C509SimpleOCSPResponse` from `C509ErrorOCSPResponse` and `C509BasicOCSPResponse`.
-- The `signatureAlgorithm` field specifies the signature algorithm, as defined in {{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.3}}.  It is part of `TBSSimpleOCSPResponse` and is therefore covered by the signature.
-- The `hashAlgorithm` field specifies the hash algorithm used to compute `responderCertHash` and `issuerCertHash`.  The algorithm is encoded as specified in {{hash-algs}}.
+- The `signatureAlgorithm` field specifies the signature algorithm from the "C509 Signature Algorithms" registry, subject to the requirements in {{common-types}}.  It is part of `TBSSimpleOCSPResponse` and is therefore covered by the signature.
+- The `hashAlgorithm` field specifies the hash algorithm used to compute `responderCertHash` and `issuerCertHash`.  When responding to a request, it MUST have the same value as in that request.  The algorithm is encoded as specified in {{hash-algs}}.
 - The `nonce` field contains the request nonce, or MUST be `null` when no nonce is present.  If present, it MUST have the same value as the `nonce` in the corresponding `C509SimpleOCSPRequest`.
 - The `responderCertHash` field identifies the OCSP responder; see {{responderCertHash}}.
 - The `issuerCertHash` field identifies the issuer of the queried certificate; see {{issuer-hash-id}}.
@@ -849,11 +888,11 @@ If present, this field MUST have the same value as the `nonce` in the correspond
 
 #### responderCerts {#responderCerts}
 
-When present, the `responderCerts` field carries the certificate chain starting with the responder certificate identified by `responderCertHash`, as a `CertChainVariant` ({{cert-chain-variant}}).  The field is part of `TBSBasicOCSPResponse` or `TBSSimpleOCSPResponse` and is therefore covered by the signature, which prevents certificate-chain substitution attacks.
+When present, the `responderCerts` field carries the certificate chain starting with the responder certificate identified by `responderCertHash`, as a `CertChainVariant` ({{cert-chain-variant}}).  The first certificate in `responderCerts` MUST be the certificate identified by `responderCertHash`; a receiver MUST reject a response in which the hash of that certificate, computed using `hashAlgorithm`, does not match `responderCertHash`.  The field is part of `TBSBasicOCSPResponse` or `TBSSimpleOCSPResponse` and is therefore covered by the signature, which prevents certificate-chain substitution attacks.
 
 #### signatureAlgorithm and signatureValue
 
-- `signatureAlgorithm`: the signature algorithm used to compute `signatureValue`, as defined in {{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.3}}.  It is part of the `TBSBasicOCSPResponse` or `TBSSimpleOCSPResponse` group and is therefore covered by the signature.
+- `signatureAlgorithm`: the signature algorithm used to compute `signatureValue`, identified by a value from the "C509 Signature Algorithms" registry and subject to the requirements in {{common-types}}.  It is part of the `TBSBasicOCSPResponse` or `TBSSimpleOCSPResponse` group and is therefore covered by the signature.
 - `signatureValue`: the signature computed over the CBOR Sequence of the `TBSBasicOCSPResponse` or `TBSSimpleOCSPResponse` group.
 
 #### producedAt, thisUpdate, nextUpdate
@@ -913,11 +952,14 @@ The integer values are chosen to align with the ASN.1 IMPLICIT tag numbers of `C
 |  -   | CRL References        | {{RFC6960, Section 4.4.2}}  | Single Response Extension | - |
 | TBD2 (129) | Acceptable Response Types | {{RFC6960, Section 4.4.3}}  | Request Extension | - |
 |  -   | Archive Cutoff        | {{RFC6960, Section 4.4.4}}  | Response Extension | - |
+|  -   | CRL Entry Extensions  | {{RFC6960, Section 4.4.5}}  | Single Response Extension | field `revocationReason` (reasonCode); invalidityDate and the other CRL entry extensions are not supported |
 |  -   | Service Locator       | {{RFC6960, Section 4.4.6}}  | Request Extension | - |
 | TBD3 (130) | Preferred Signature Algorithms | {{RFC6960, Section 4.4.7}} | Request Extension | - |
 |  -   | Extended Revoked Definition | {{RFC6960, Section 4.4.8}}  | Response Extension | cert status `not-issued` (for serial numbers not issued by a recognized issuer) and `unknown` (for unrecognized issuers) |
-| TBD4 (131) | TN Query | {{STIR-OCSP}} | Single Request Extension | - |
+| TBD4 (131) | TN Query | {{STIR-OCSP}} | Single Request Extension, `C509SimpleOCSPRequest` Extension | - |
 {: #tab-ocspext title="OCSP extensions and their mapping"}
+
+{{RFC6960, Section 4.4.5}} permits the CRL entry extensions to be carried as single response extensions.  This document supports only `reasonCode`, which corresponds to the `revocationReason` field of `RevokedInfo` ({{SingleCertResponse}}).  The `invalidityDate` and the other CRL entry extensions are not supported as single response extensions, and a responder MUST NOT include them.
 
 This document defines the following extension values:
 
@@ -944,7 +986,7 @@ PreferredSignatureAlgorithms = [ + PreferredSignatureAlgorithm ]
 ~~~~~~~~~~~
 {: sourcecode-name="c509ocsp.cddl"}
 
-The `sigIdentifier` field carries the signature algorithm identifier.  The `pubKeyAlgIdentifiers` field carries the public key algorithm identifier and MUST be one of:
+The `sigIdentifier` field carries the signature algorithm identifier and MUST identify a signature algorithm, as specified in {{common-types}}.  The `pubKeyAlgIdentifiers` field carries the public key algorithm identifier and MUST be one of:
 
 - a CBOR array of two or more `IntAlgorithmIdentifier` values, sorted in descending order of preference, when the requestor is willing to accept any of the listed public key algorithms as a match for this signature algorithm preference (e.g., to express hybrid or multi-algorithm key policies); the first entry in the array represents the most preferred public key algorithm,
 - a single `IntAlgorithmIdentifier` value, when exactly one public key algorithm is acceptable, or
@@ -959,9 +1001,9 @@ TNQuery = text .size (1..15)
 ~~~~~~~~~~~
 {: sourcecode-name="c509ocsp.cddl"}
 
-The `TNQuery` extension carries a telephone number string conforming to the TelephoneNumber ASN.1 type ({{RFC8226, Section 3}}).  When included in single-request extensions, it specifies the telephone number for which the OCSP query is being performed (typically the number from the "orig" field of a PASSporT being validated).
+The `TNQuery` extension carries a telephone number string conforming to the TelephoneNumber ASN.1 type ({{RFC8226, Section 3}}).  When included in the single-request extensions of a `C509BasicOCSPRequest`, or in the `extensions` field of a `C509SimpleOCSPRequest`, it specifies the telephone number for which the OCSP query is being performed (typically the number from the "orig" field of a PASSporT being validated).
 
-This extension is allowed only in the single-request extensions per {{STIR-OCSP}}.
+In a `C509BasicOCSPRequest`, this extension is allowed only in the single-request extensions per {{STIR-OCSP}}.  In a `C509SimpleOCSPRequest`, the `extensions` field carries both request-level and single-request extensions (see {{C509SimpleOCSPRequest}}), so the extension MAY be included there for the single queried certificate.
 
 ### PEM Representation
 
@@ -1100,7 +1142,7 @@ A relying party MUST NOT use a CRL after `thisUpdate + nextUpdate`, SHOULD rejec
 - When bit 1 of `flags` is not set, no reason code is available, and the reason MUST be treated as `unspecified`.
 - The issuer MUST be compared in the representation that matches the certificate type, as indicated by the `type` of the `NameVariant` ({{name-variant}}).
 
-Implementations MUST reject a CRL in which the length of `revokedCerts` or `removedFromCRLCerts` is not a multiple of the entry length.  An implementation that uses binary search based on bit 0 of `flags` MUST verify that the entries are sorted, since otherwise a revoked certificate can be missed.
+Implementations MUST reject a CRL in which the length of `revokedCerts` or `removedFromCRLCerts` is not a multiple of the entry length.  If bit 0 of `flags` is set, implementations MUST verify that the entries in each list are sorted in strictly ascending order; otherwise a binary search could miss a revoked certificate.
 
 ## Parsing and Denial of Service {#sec-parsing}
 
@@ -1218,17 +1260,6 @@ IANA is requested to assign the value shown in {{tab-tls-certstatus-iana}} in th
 |:-----:|:------------|:--------------|:--------------|
 | TBD5  | c509_ocsp   | {{&SELF}}     | N/A |
 {: #tab-tls-certstatus-iana title="TLS CertificateStatusType allocation request"}
-
-## PEM Label Registry {#iana-pem}
-
-IANA is requested to register the following entries in the "Textual Encoding Label" registry under the registry group "PKIX Parameters" {{RFC7468}}:
-
-| Label | Reference |
-|:---|:---|
-| `C509 CRL` | {{&SELF}} |
-| `C509 OCSP REQUEST` | {{&SELF}} |
-| `C509 OCSP RESPONSE` | {{&SELF}} |
-{: #tab-iana-pem title="PEM Label Registrations"}
 
 ## Media Type Application Registry
 
