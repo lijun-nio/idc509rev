@@ -4924,4 +4924,4 @@ Annotated hex
 # Acknowledgments # {#acknowledgments}
 {:numbered="false"}
 
-The authors thank xxx for reviewing and commenting on intermediate versions of the draft.
+The authors thank Gefei Li for reviewing and commenting on intermediate versions of the draft.
