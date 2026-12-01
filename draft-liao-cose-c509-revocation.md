@@ -1473,6 +1473,12 @@ TODO
 | {{exam-basic-ocsp-resp-withcertchain}} | Basic OCSP Response Example With Responder's Certificate Chain | 1519 | 678 | 55% |
 {: #tab-examples-overview title="Size comparison in examples"}
 
+### Location of Test Vectors
+
+> **Note to RFC Editor:** Please remove this section prior to publication of the final version of this document.
+
+The examples below can also be found at <https://github.com/lijun-nio/idc509rev/examples-version-02>.
+
 ## Helper Keys and Certificates
 
 ### CA Private Key and Certificate

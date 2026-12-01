@@ -1,0 +1,36 @@
+  0: 8B             # C509Certificate=array[11]
+  1:   02             # [0]. certificate type=2
+  2:   42             # [1]. certificateSerialNumber=byte[2]
+  3:     1235
+  5:   0C             # [2]. signature alg=Ed25519 (12)
+  6:   6F             # [3]. issuer=char[15]
+  7:     746573742063726C6F6373702D6361 # "test crlocsp-ca"
+ 22:   1A 6775D700    # [4]. notBefore=1735776000:
+                      #      2025-01-02T00:00:00Z
+ 27:   1A 69570A80    # [5]. notAfter=1767312000:
+                      #      2026-01-02T00:00:00Z
+ 32:   6E             # [6]. subject=char[14]
+ 33:     6F6373702D726573706F6E646572 # "ocsp-responder"
+ 47:   0C             # [7]. subjectPublicKeyAlg=Ed25519 (12)
+ 48:   58 20          # [8]. subject public key=EC point=byte[32]
+ 50:     81947BBC248AAC79738211A8D75BF92CB777D994073DF23AE06380EF2C
+ 79:     573976
+ 82:   88             # [9]. extensions=array[8]
+                        #---extension[0]---
+ 83:     01             # [0]. type=SubjectKeyIdentifier (1)
+ 84:     54             # [1]. value=byte[20]
+ 85:       A50FFCF44AF6195ACBE3B639C47B93183FD7372E
+                        #---extension[1]---
+105:     21             # [2]. type=KeyUsage, critical (-2)
+106:     01             # [3]. value=1: [digitalSignature]
+                        #---extension[2]---
+107:     07             # [4]. type=AuthorityKeyIdentifier (7)
+108:     54             # [5]. value: keyIdentifier=byte[20]
+109:       0AC586DCD9A3D33D0544FF821DC1556BA7E7E35D
+                        #---extension[3]---
+129:     27             # [6]. type=ExtendedKeyUsage, critical (-8)
+130:     09             # [7]. value=OCSPSigning (9)
+131:   58 40          # [10]. signature value=byte[64]
+133:     9B7407F5733D741DF65297A5D42ADE6D84A25CA32D1B2126D427E68ABC
+162:     9D8BC7E49C3F99D2D40EE5EFFA3B82C2035194E927E9D175A3763E78BD
+191:     CF173FAAE00B
