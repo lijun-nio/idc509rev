@@ -1,0 +1,78 @@
+  0: 8B             # C509CertificateList=array[11]
+  1:   00             # [0]. crlType=0
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   82             # [2]. authoritySubject=array[2]
+  4:     04             # Type=C509 (4)
+  5:     6A             # Name=char[10]
+  6:       63726C2D7369676E6572 # "crl-signer"
+ 16:   54             # [3]. authorityKeyIdentifier=byte[20]
+ 17:     DBF2ACEDE5682FFFC885FB02679115214FA8E661
+ 37:   04             # [4]. crlNumber=4
+ 38:   1A 677C7172    # [5]. thisUpdate=1736208754:
+                      #      2025-01-07T00:12:34Z
+ 43:   1A 00093A80    # [6]. nextUpdate=604800: 2025-01-14T00:12:34Z
+ 48:   F6             # [7]. baseCrlNumber=<null>
+ 49:   80             # [8]. crlExtensions=array[0]
+ 50:   8A             # [9]. revokedCertsList=array[10]
+                        #---PerIssuerRevokedCerts[0]---
+ 51:     82             # [0]. issuer=array[2]
+ 52:       04             # Type=C509 (4)
+ 53:       6F             # Name=char[15]
+ 54:         746573742063726C6F6373702D6361 # "test crlocsp-ca"
+ 69:     84             # [1]. revokedCertsControl=array[4]
+ 70:       03             # [0]. flags: sorted, with reason (0x3)
+ 71:       10             # [1]. serialNumberLength=16
+ 72:       03             # [2]. dateLength=3
+ 73:       1A 67748872    # [3]. baseDate=1735690354:
+                          #      2025-01-01T00:12:34Z
+ 78:     80             # [2]. extensions=array[0]
+ 79:     58 3C          # [3]. revokedCerts=byte[60], 3 entries
+                          #---entries[0]---
+ 81:       12341234123412341234123412341234 # CSN=123412341234123412
+                                            # 34123412341234
+ 97:       000000         # date=000000: 2025-01-01T00:12:34Z
+100:       01             # reason=1: keyCompromise
+                          #---entries[1]---
+101:       56785678567856785678567856785678 # CSN=567856785678567856
+                                            # 78567856785678
+117:       054600         # date=054600: 2025-01-05T00:12:34Z
+120:       00             # reason=0: unspecified
+                          #---entries[2]---
+121:       9ABC9ABC9ABC9ABC9ABC9ABC9ABC9ABC # CSN=9ABC9ABC9ABC9ABC9A
+                                            # BC9ABC9ABC9ABC
+137:       02A300         # date=02A300: 2025-01-03T00:12:34Z
+140:       00             # reason=0: unspecified
+141:     F6             # [4]. removedFromCRLCerts=<null>
+                        #---PerIssuerRevokedCerts[1]---
+142:     82             # [5]. issuer=array[2]
+143:       04             # Type=C509 (4)
+144:       6A             # Name=char[10]
+145:         6578616D706C65204341 # "example CA"
+155:     84             # [6]. revokedCertsControl=array[4]
+156:       03             # [0]. flags: sorted, with reason (0x3)
+157:       10             # [1]. serialNumberLength=16
+158:       03             # [2]. dateLength=3
+159:       1A 6775D9F2    # [3]. baseDate=1735776754:
+                          #      2025-01-02T00:12:34Z
+164:     80             # [7]. extensions=array[0]
+165:     58 3C          # [8]. revokedCerts=byte[60], 3 entries
+                          #---entries[0]---
+167:       11221122112211221122112211221122 # CSN=112211221122112211
+                                            # 22112211221122
+183:       054600         # date=054600: 2025-01-06T00:12:34Z
+186:       06             # reason=6: certificateHold
+                          #---entries[1]---
+187:       33443344334433443344334433443344 # CSN=334433443344334433
+                                            # 44334433443344
+203:       02A300         # date=02A300: 2025-01-04T00:12:34Z
+206:       06             # reason=6: certificateHold
+                          #---entries[2]---
+207:       55665566556655665566556655665566 # CSN=556655665566556655
+                                            # 66556655665566
+223:       000000         # date=000000: 2025-01-02T00:12:34Z
+226:       06             # reason=6: certificateHold
+227:     F6             # [9]. removedFromCRLCerts=<null>
+228:   58 40          # [10]. signature value=byte[64]
+230:     6CEC9D8216965AF9A23521A3F8D68684E56B7AA1ED7F3C153D2FD9B8A1
+259:     E0F0825D22A61C8ACC8929CE7F2409E668A61F7A56C04F37C509A2A01E
+288:     646C3E2D9C09

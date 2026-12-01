@@ -1,0 +1,38 @@
+  0: 8B             # C509Certificate=array[11]
+  1:   02             # [0]. certificate type=2
+  2:   41             # [1]. certificateSerialNumber=byte[1]
+  3:     01
+  4:   0C             # [2]. signature alg=Ed25519 (12)
+  5:   73             # [3]. issuer=char[19]
+  6:     746573742063726C6F6373702D726F6F # "test crlocsp-roo"
+ 22:     746361                           # "tca"
+ 25:   1A 67748580    # [4]. notBefore=1735689600:
+                      #      2025-01-01T00:00:00Z
+ 30:   1A 6B36EC7F    # [5]. notAfter=1798761599:
+                      #      2026-12-31T23:59:59Z
+ 35:   6F             # [6]. subject=char[15]
+ 36:     746573742063726C6F6373702D6361 # "test crlocsp-ca"
+ 51:   0C             # [7]. subjectPublicKeyAlg=Ed25519 (12)
+ 52:   58 20          # [8]. subject public key=EC point=byte[32]
+ 54:     5EF8A355A001A7C50D23494701208131A4BB2AB920D40BFB0EE1F6AB28
+ 83:     FF7400
+ 86:   88             # [9]. extensions=array[8]
+                        #---extension[0]---
+ 87:     01             # [0]. type=SubjectKeyIdentifier (1)
+ 88:     54             # [1]. value=byte[20]
+ 89:       0AC586DCD9A3D33D0544FF821DC1556BA7E7E35D
+                        #---extension[1]---
+109:     21             # [2]. type=KeyUsage, critical (-2)
+110:     18 60          # [3]. value=96: [keyCertSign, cRLSign]
+                        #---extension[2]---
+112:     23             # [4]. type=BasicConstraints, critical (-4)
+113:     01             # [5]. value=1: CA: true, pathLenConstraint:
+                        #      1
+                        #---extension[3]---
+114:     07             # [6]. type=AuthorityKeyIdentifier (7)
+115:     54             # [7]. value: keyIdentifier=byte[20]
+116:       751723545622D4FC0C86E1F53578993F99653578
+136:   58 40          # [10]. signature value=byte[64]
+138:     4DD5D4AD3B4BF601D737AEE348A428999A8FF59DFDE5838323E94FFEF4
+167:     0846D70C0D93A6A8883E8CF48B8F71CEF874985D2BEBBA073F3D66409E
+196:     BC3EC36BB809

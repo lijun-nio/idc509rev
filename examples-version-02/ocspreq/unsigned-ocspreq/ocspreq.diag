@@ -1,0 +1,35 @@
+  0: 86             # C509OCSPRequest=array[6]
+  1:   01             # [0]. ocspRequestType=BasicOCSPRequest (1)
+  2:   F6             # signatureAlgorithm=<null>
+  3:   2F             # [1]. hashAlgorithm=SHA256 (-16)
+  4:   58 20          # [2]. nonce=byte[32]
+  6:     1111111111111111111111111111111111111111111111111111111111
+ 35:     111111
+ 38:   80             # [3]. extensions=array[0]
+ 39:   86             # [4]. requests=array[6]
+                        #---PerIssuerRequests[0]---
+ 40:     50             # [0]. issuerCertHash=byte[16]
+ 41:       0ADD7E90492F2355877BC3DB7FE81D00
+ 57:     80             # [1]. extensions=array[0]
+ 58:     86             # [2]. singleRequests=array[6]
+                          #---SingleCertRequests[0]---
+ 59:       50             # [0]. serialNumber=byte[16]
+ 60:         12341234123412341234123412341234
+ 76:       80             # [1]. extensions=array[0]
+                          #---SingleCertRequests[1]---
+ 77:       50             # [2]. serialNumber=byte[16]
+ 78:         34563456345634563456345634563456
+ 94:       80             # [3]. extensions=array[0]
+                          #---SingleCertRequests[2]---
+ 95:       50             # [4]. serialNumber=byte[16]
+ 96:         56785678567856785678567856785678
+112:       80             # [5]. extensions=array[0]
+                        #---PerIssuerRequests[1]---
+113:     50             # [3]. issuerCertHash=byte[16]
+114:       22222222222222222222222222222222
+130:     80             # [4]. extensions=array[0]
+131:     82             # [5]. singleRequests=array[2]
+                          #---SingleCertRequests[0]---
+132:       50             # [0]. serialNumber=byte[16]
+133:         22332233223322332233223322332233
+149:       80             # [1]. extensions=array[0]
