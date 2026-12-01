@@ -5,12 +5,12 @@
 COSE Working Group                                               L. Liao
 Internet-Draft                                                  NIO Inc.
 Intended status: Standards Track                               M. Tiloca
-Expires: 3 June 2027                                          J. Höglund
+Expires: 4 June 2027                                          J. Höglund
                                                               R. Höglund
                                                                  RISE AB
                                                                  S. Raza
                                                    University of Glasgow
-                                                        30 November 2026
+                                                         1 December 2026
 
 
              CBOR Encoded Certificate Revocation Management
@@ -68,7 +68,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 3 June 2027.
+   This Internet-Draft will expire on 4 June 2027.
 
 Copyright Notice
 
@@ -178,6 +178,7 @@ Table of Contents
      11.2.  Informative References
    Appendix A.  Examples
      A.1.  Overview
+       A.1.1.  Location of Test Vectors
      A.2.  Helper Keys and Certificates
        A.2.1.  CA Private Key and Certificate
          A.2.1.1.  CA Private Key
@@ -3059,6 +3060,15 @@ A.1.  Overview
    +----------+-----------------+------------+------------+-----------+
 
                   Table 13: Size comparison in examples
+
+A.1.1.  Location of Test Vectors
+
+      *Note to RFC Editor:* Please remove this section prior to
+      publication of the final version of this document.
+
+   The examples below can also be found at https://github.com/lijun-
+   nio/idc509rev/examples-version-02 (https://github.com/lijun-
+   nio/idc509rev/examples-version-02).
 
 A.2.  Helper Keys and Certificates
 
