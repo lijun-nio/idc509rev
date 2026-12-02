@@ -28,6 +28,75 @@ impl Name {
     }
 }
 
+/// Certificate types from the IANA "TLS Certificate Types" registry, as used
+/// in `NameVariant` and `CertChainVariant`.
+pub mod cert_type {
+    /// X.509.
+    pub const X509: u64 = 0;
+    /// C509.
+    pub const C509: u64 = 4;
+}
+
+/// A `NameVariant`: the name of a CA together with the type of the certificate
+/// the name is taken from, `[type, name]`.
+#[derive(Clone, Debug)]
+pub enum NameVariant {
+    /// `[0, bytes]`: the DER-encoded X.500 `Name` of an X.509 certificate.
+    X509(Vec<u8>),
+    /// `[4, Name]`: the `Name` of a C509 certificate.
+    C509(Name),
+}
+
+impl NameVariant {
+    /// Encode this NameVariant to its CBOR item.
+    pub fn encode(&self) -> Vec<u8> {
+        match self {
+            NameVariant::X509(der) => lcbor::lcbor_array(&[
+                lcbor::lcbor_uint(cert_type::X509),
+                lcbor::lcbor_bytes(der),
+            ]),
+            NameVariant::C509(name) => lcbor::lcbor_array(&[
+                lcbor::lcbor_uint(cert_type::C509),
+                name.encode(),
+            ]),
+        }
+    }
+}
+
+/// A `CertChainVariant`: the certificate chain of a signer together with the
+/// type of its certificates, `[type, chain]`. The chain is carried as its
+/// already-encoded CBOR item and is not interpreted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CertChainVariant {
+    /// `[0, COSE_X509]`.
+    X509(Vec<u8>),
+    /// `[4, COSE_C509]`.
+    C509(Vec<u8>),
+}
+
+impl CertChainVariant {
+    /// Encode this CertChainVariant to its CBOR item.
+    pub fn encode(&self) -> Vec<u8> {
+        let (t, chain) = match self {
+            CertChainVariant::X509(chain) => (cert_type::X509, chain),
+            CertChainVariant::C509(chain) => (cert_type::C509, chain),
+        };
+        lcbor::lcbor_array(&[lcbor::lcbor_uint(t), chain.clone()])
+    }
+}
+
+/// Encode an optional certificate chain field (`CertChainVariant / null`).
+pub fn encode_opt_chain(c: &Option<CertChainVariant>) -> Vec<u8> {
+    match c {
+        Some(chain) => chain.encode(),
+        None => null(),
+    }
+}
+
+/// Smallest and largest length of a nonce, in bytes.
+pub const NONCE_MIN: usize = 16;
+pub const NONCE_MAX: usize = 128;
+
 /// One extension as the `(extensionID: int, extensionValue: Defined)` group.
 /// `value` is the already-encoded CBOR of the extension value.
 #[derive(Clone, Debug)]

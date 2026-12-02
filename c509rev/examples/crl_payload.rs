@@ -16,8 +16,8 @@
 //!
 //! SECURITY NOTICE: Test credentials only. Never use in production.
 
-use c509rev::common::Name;
-use c509rev::crl::{C509Crl, CrlInfo, PerIssuerRevokedCerts, RevokedCert, RevokedCertsControl};
+use c509rev::common::{Name, NameVariant};
+use c509rev::crl::{C509CertificateList, CrlInfo, PerIssuerRevokedCerts, RevokedCert, RevokedCertsControl};
 
 // Fixed PKCS#8 P-256 test key (same key as ecdsa_crl_vector.rs; test credentials only).
 const P256_PEM: &str = "-----BEGIN PRIVATE KEY-----\n\
@@ -60,11 +60,11 @@ fn main() {
         removed: vec![],
     };
 
-    let mut crl = C509Crl {
+    let mut crl = C509CertificateList {
         info: CrlInfo {
             crl_type: 0,
             signature_algorithm: c509rev::registry::SIG_ECDSA_SHA256,
-            authority_subject: Name::Text("test crlocsp-ca".to_string()),
+            authority_subject: NameVariant::C509(Name::Text("test crlocsp-ca".to_string())),
             authority_key_identifier: vec![0u8; 8], // 8-byte AKID (constrained profile)
             crl_number: 1,
             this_update: THIS_UPDATE,

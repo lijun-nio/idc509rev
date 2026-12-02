@@ -357,19 +357,19 @@ trailing text is ignored
     // End-to-end: the PEM wrapper carries the UNCHANGED binary structure, and the
     // unwrapped bytes still decode to the same object. Uses the draft's worked
     // examples (same hex as the decode round-trip tests).
-    const CRL_NO_REVOKED: &str = "8b000c6f746573742063726c6f6373702d6361542f45e78d2caedf368cdf53c39005d492450e1056011a6775d7001a00093a80f680f6584013834f4e38aa9f0dc5b8d21c8650c776a6d961c31c894c36a71a6433f5ed7d30e67f787f13c7e4c349b2848a181fdbbce361a14c220021c4a267367ad5f1d90d";
-    const OCSP_SIMPLE_REQ: &str = "860200501111111111111111111111111111111148a01c73a5f3b063345410652787fa0527bc2449a1bfc5ab31aa5a6f0d8d80";
+    use crate::crl::tests::CRL_NO_REVOKED;
+    use crate::ocsp_req::tests::SIMPLE_REQ as OCSP_SIMPLE_REQ;
     const OCSP_ERROR_RESP: &str = "820006";
 
     #[test]
     fn pem_round_trip_preserves_crl_bytes_and_decodes() {
-        use crate::crl::C509Crl;
+        use crate::crl::C509CertificateList;
         let bytes = hex::decode(CRL_NO_REVOKED).unwrap();
         let pem = encode(LABEL_CRL, &bytes);
         let back = decode_expecting(LABEL_CRL, &pem).unwrap();
         assert_eq!(back, bytes, "PEM must preserve the exact CBOR");
         // And the unwrapped bytes are still a valid, identical CRL.
-        assert_eq!(hex::encode(C509Crl::decode(&back).unwrap().encode()), CRL_NO_REVOKED);
+        assert_eq!(hex::encode(C509CertificateList::decode(&back).unwrap().encode()), CRL_NO_REVOKED);
     }
 
     #[test]

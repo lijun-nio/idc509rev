@@ -10,17 +10,18 @@
 //! `responses` is a `PerIssuerOCSPResponses` array of **3-element** flattened
 //! `PerIssuerOCSPResponse` groups `(issuerCertHash, extensions, singleResponses)`,
 //! where `singleResponses` is an array of **5-element** flattened
-//! `SingleCertResponse` groups `(serialNumberHash, certStatus, thisUpdate,
+//! `SingleCertResponse` groups `(serialNumber, certStatus, thisUpdate,
 //! nextUpdate, extensions)`.
 //!
-//! As in `ocsp_req`, cert/serial hashes are opaque bytes here. The signed
-//! responses (Basic, Simple) are validated by **TBS byte-match** (the draft
-//! ships no example signing keys); `encode()` assembles the full array once a
-//! `signatureValue` is supplied.
+//! As in `ocsp_req`, certificate hashes (`HashedId`, 8 to 64 bytes) and serial
+//! numbers (plain, 1 to 20 bytes) are carried as bytes here. `responderCerts`
+//! is a `CertChainVariant` or `null`.
 
 use crate::lcbor;
 
-use crate::common::{encode_extensions, encode_opt_bytes, Extension};
+use crate::common::{
+    encode_extensions, encode_opt_bytes, encode_opt_chain, CertChainVariant, Extension,
+};
 use crate::discriminator;
 use crate::time;
 
@@ -55,7 +56,7 @@ impl CertStatus {
 /// One `SingleCertResponse`.
 #[derive(Clone, Debug)]
 pub struct SingleCertResponse {
-    pub serial_number_hash: Vec<u8>,
+    pub serial_number: Vec<u8>,
     pub cert_status: CertStatus,
     /// `thisUpdate`: seconds *before* `producedAt` (encoded `nint / 0`).
     pub this_update_back: u64,
@@ -68,7 +69,7 @@ impl SingleCertResponse {
     /// The 5 flattened array elements.
     fn items(&self) -> Vec<Vec<u8>> {
         vec![
-            lcbor::lcbor_bytes(&self.serial_number_hash),
+            lcbor::lcbor_bytes(&self.serial_number),
             self.cert_status.encode(),
             time::encode_delta_back(self.this_update_back),
             match self.next_update_forward {
@@ -125,7 +126,7 @@ pub enum C509OcspResponse {
         produced_at: u64,
         extensions: Vec<Extension>,
         responses: Vec<PerIssuerOCSPResponse>,
-        responder_certs: Option<Vec<u8>>,
+        responder_certs: Option<CertChainVariant>,
         signature_value: Vec<u8>,
     },
     /// `C509SimpleOCSPResponse` (type 2).
@@ -135,13 +136,13 @@ pub enum C509OcspResponse {
         nonce: Option<Vec<u8>>,
         responder_cert_hash: Vec<u8>,
         issuer_cert_hash: Vec<u8>,
-        serial_number_hash: Vec<u8>,
+        serial_number: Vec<u8>,
         cert_status: CertStatus,
         produced_at: u64,
         this_update_back: u64,
         next_update_forward: Option<u64>,
         extensions: Vec<Extension>,
-        responder_certs: Option<Vec<u8>>,
+        responder_certs: Option<CertChainVariant>,
         signature_value: Vec<u8>,
     },
 }
@@ -165,11 +166,11 @@ impl C509OcspResponse {
                 time::encode_abs(*produced_at),
                 encode_extensions(extensions),
                 encode_responses(responses),
-                encode_opt_bytes(responder_certs),
+                encode_opt_chain(responder_certs),
             ],
             C509OcspResponse::Simple {
                 signature_algorithm, hash_algorithm, nonce, responder_cert_hash,
-                issuer_cert_hash, serial_number_hash, cert_status, produced_at,
+                issuer_cert_hash, serial_number, cert_status, produced_at,
                 this_update_back, next_update_forward, extensions, responder_certs, ..
             } => vec![
                 lcbor::lcbor_uint(discriminator::OCSP_RESP_SIMPLE),
@@ -178,7 +179,7 @@ impl C509OcspResponse {
                 encode_opt_bytes(nonce),
                 lcbor::lcbor_bytes(responder_cert_hash),
                 lcbor::lcbor_bytes(issuer_cert_hash),
-                lcbor::lcbor_bytes(serial_number_hash),
+                lcbor::lcbor_bytes(serial_number),
                 cert_status.encode(),
                 time::encode_abs(*produced_at),
                 time::encode_delta_back(*this_update_back),
@@ -187,7 +188,7 @@ impl C509OcspResponse {
                     None => crate::common::null(),
                 },
                 encode_extensions(extensions),
-                encode_opt_bytes(responder_certs),
+                encode_opt_chain(responder_certs),
             ],
         }
     }
@@ -216,34 +217,36 @@ impl C509OcspResponse {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::hashalg;
 
-    const SIMPLE_RESP: &str = "8e020c2f5011111111111111111111111111111111480600867838e3\
-311a48a01c73a5f3b063345410652787fa0527bc2449a1bfc5ab31aa5a6f0d8d001a67c4f10039707f1962708\
-0f65840e3419955aeb3d74ad5bc7d32264e8976c3ab6f68643c6bf66cc2f9352ff3e861a0bd1506c78b09d3fa\
-e869d1fd3c87ef461cf6d2096ea0ac11fcff5ebc0fa70c";
+    pub(crate) const SIMPLE_RESP: &str = "8e020c2f5011111111111111111111111111111111500600867838\
+e3311aa78b9ed60c631c8650a01c73a5f3b063344257d02693059ded501234123412341234123412341234123400\
+1a67c4f10039707f19627080f658404d74460a8f59a1b2a27a558a08097aa0b3a825702393061abc20d627c7fb4b\
+d391fe921ca16e9ca8f3ba53694abafc020e702dc975a34ff97d8444909f4a770c";
 
-    const BASIC_RESP: &str = "8a010c2f5011111111111111111111111111111111480600867838e3311a\
-1a67c4f100808648a01c73a5f3b06334808f5410652787fa0527bc2449a1bfc5ab31aa5a6f0d8d0039707f1962\
-70805475d8bc4fbafc6694467641e748dfd53a8b9d176d0139707f1962708054d1ac135d7da29bdcf4dca0d528\
-1a51605b678400821a67c32f000439707f19627080482222222222222222808554d3a0c1e3db92e8f6810537d4\
-5cfaecf6ce417e3b0239707f19627080f65840e4869c57a66bab501acaeb7e5024105253d72f45d349ae21fb94\
-1abe4435f8a6c9d1ca5d2784ab30cf177ff075b5502aeaee09c1146cf490663eaed9243a760d";
+    pub(crate) const BASIC_RESP: &str = "8a010c2f5011111111111111111111111111111111500600867838e\
+3311aa78b9ed60c631c861a67c4f100808650a01c73a5f3b063344257d02693059ded808f501234123412341234\
+12341234123412340039707f1962708050345634563456345634563456345634560139707f196270805056785678\
+567856785678567856785678821a67c32f000439707f19627080502222222222222222222222222222222280855022\
+3322332233223322332233223322330239707f19627080f65840786bf27c05b6b315cef0443ee6b495e776ae7583\
+77e90b27ce7984aef2e4118e9075ce9d87e82a60fd902e3a4478525ec0a5e92c53b32097e58c46b88d1b3006";
 
-    // Cert identity hashes are HashId8 (8 bytes); serialNumberHash is HashId20
-    // (20 bytes). Pull each field by length at the annotated byte offset.
-    fn cert8(full: &[u8], off: usize) -> Vec<u8> {
-        full[off..off + 8].to_vec()
-    }
-    fn serial20(full: &[u8], off: usize) -> Vec<u8> {
-        full[off..off + 20].to_vec()
+    fn h(s: &str) -> Vec<u8> {
+        hex::decode(s).unwrap()
     }
 
+    /// Everything but the leading array header and the 66-byte `signatureValue`
+    /// item (2-byte header + 64-byte Ed25519 signature).
     fn example_tbs(full_hex: &str) -> Vec<u8> {
-        let full = hex::decode(full_hex).unwrap();
+        let full = h(full_hex);
         full[1..full.len() - 66].to_vec()
+    }
+
+    fn example_signature(full_hex: &str) -> Vec<u8> {
+        let full = h(full_hex);
+        full[full.len() - 64..].to_vec()
     }
 
     #[test]
@@ -252,71 +255,87 @@ e869d1fd3c87ef461cf6d2096ea0ac11fcff5ebc0fa70c";
         assert_eq!(hex::encode(resp.encode()), "820006");
     }
 
-    #[test]
-    fn simple_response_tbs_matches_example() {
-        let full = hex::decode(SIMPLE_RESP).unwrap();
-        // nonce@5; responderCertHash@22 (8B); issuerCertHash@31 (8B);
-        // serialNumberHash@40 (20B).
-        let resp = C509OcspResponse::Simple {
+    pub(crate) fn example_simple_response() -> C509OcspResponse {
+        C509OcspResponse::Simple {
             signature_algorithm: crate::registry::SIG_ED25519,
             hash_algorithm: hashalg::SHA_256,
-            nonce: Some(full[5..21].to_vec()),
-            responder_cert_hash: cert8(&full, 22),
-            issuer_cert_hash: cert8(&full, 31),
-            serial_number_hash: serial20(&full, 40),
+            nonce: Some(vec![0x11; 16]),
+            responder_cert_hash: h("0600867838e3311aa78b9ed60c631c86"),
+            issuer_cert_hash: h("a01c73a5f3b063344257d02693059ded"),
+            serial_number: h("12341234123412341234123412341234"),
             cert_status: CertStatus::Good,
             produced_at: 1740960000,
             this_update_back: 28800,
             next_update_forward: Some(25200),
             extensions: vec![],
             responder_certs: None,
-            signature_value: vec![],
-        };
-        assert_eq!(hex::encode(resp.encode_tbs()),
-                   hex::encode(example_tbs(SIMPLE_RESP)));
+            signature_value: example_signature(SIMPLE_RESP),
+        }
     }
 
     #[test]
-    fn basic_response_tbs_matches_example() {
-        let full = hex::decode(BASIC_RESP).unwrap();
-        // nonce@5; responderCertHash@22 (8B); issuer0 hash@38 (8B); serial
-        // hashes@49,78,107 (20B); issuer1 hash@142 (8B); serial hash@153 (20B).
-        let sr = |off: usize, status: CertStatus| SingleCertResponse {
-            serial_number_hash: serial20(&full, off),
+    fn simple_response_matches_example() {
+        let resp = example_simple_response();
+        assert_eq!(hex::encode(resp.encode_tbs()), hex::encode(example_tbs(SIMPLE_RESP)));
+        assert_eq!(hex::encode(resp.encode()), SIMPLE_RESP);
+    }
+
+    pub(crate) fn example_basic_response() -> C509OcspResponse {
+        let sr = |serial: &str, status: CertStatus| SingleCertResponse {
+            serial_number: h(serial),
             cert_status: status,
             this_update_back: 28800,
             next_update_forward: Some(25200),
             extensions: vec![],
         };
-        let resp = C509OcspResponse::Basic {
+        C509OcspResponse::Basic {
             signature_algorithm: crate::registry::SIG_ED25519,
             hash_algorithm: hashalg::SHA_256,
-            nonce: Some(full[5..21].to_vec()),
-            responder_cert_hash: cert8(&full, 22),
+            nonce: Some(vec![0x11; 16]),
+            responder_cert_hash: h("0600867838e3311aa78b9ed60c631c86"),
             produced_at: 1740960000,
             extensions: vec![],
             responses: vec![
                 PerIssuerOCSPResponse {
-                    issuer_cert_hash: cert8(&full, 38),
+                    issuer_cert_hash: h("a01c73a5f3b063344257d02693059ded"),
                     extensions: vec![],
                     single_responses: vec![
-                        sr(49, CertStatus::Good),
-                        sr(78, CertStatus::NotIssued),
-                        sr(107, CertStatus::Revoked {
+                        sr("12341234123412341234123412341234", CertStatus::Good),
+                        sr("34563456345634563456345634563456", CertStatus::NotIssued),
+                        sr("56785678567856785678567856785678", CertStatus::Revoked {
                             revocation_time: 1740844800, revocation_reason: 4,
                         }),
                     ],
                 },
                 PerIssuerOCSPResponse {
-                    issuer_cert_hash: cert8(&full, 142),
+                    issuer_cert_hash: vec![0x22; 16],
                     extensions: vec![],
-                    single_responses: vec![sr(153, CertStatus::Unknown)],
+                    single_responses: vec![
+                        sr("22332233223322332233223322332233", CertStatus::Unknown),
+                    ],
                 },
             ],
             responder_certs: None,
-            signature_value: vec![],
-        };
-        assert_eq!(hex::encode(resp.encode_tbs()),
-                   hex::encode(example_tbs(BASIC_RESP)));
+            signature_value: example_signature(BASIC_RESP),
+        }
+    }
+
+    #[test]
+    fn basic_response_matches_example() {
+        let resp = example_basic_response();
+        assert_eq!(hex::encode(resp.encode_tbs()), hex::encode(example_tbs(BASIC_RESP)));
+        assert_eq!(hex::encode(resp.encode()), BASIC_RESP);
+    }
+
+    #[test]
+    fn responder_chain_is_carried_with_its_type() {
+        let mut resp = example_simple_response();
+        if let C509OcspResponse::Simple { responder_certs, .. } = &mut resp {
+            // A one-element COSE_X509 stand-in: a byte string.
+            *responder_certs = Some(CertChainVariant::X509(lcbor::lcbor_bytes(&[0xAA, 0xBB])));
+        }
+        let enc = hex::encode(resp.encode());
+        // extensions = [], then [0, h'AABB'], then signatureValue.
+        assert!(enc.contains("80820042aabb5840"), "{}", enc);
     }
 }

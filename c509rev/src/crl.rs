@@ -1,6 +1,6 @@
 //! C509 CRL (draft §"C509 CRL").
 //!
-//! `C509CRL` is the flat CBOR array
+//! `C509CertificateList` is the flat CBOR array
 //! `[crlType, signatureAlgorithm, authoritySubject, authorityKeyIdentifier,
 //!   crlNumber, thisUpdate, nextUpdate, baseCrlNumber, crlExtensions,
 //!   revokedCertsList, signatureValue]` (11 elements). The signature is over the
@@ -14,13 +14,14 @@
 //! are fixed-width (`serialNumberLength` + `dateLength` [+ 1 reason byte]) so a
 //! sorted list is binary-searchable.
 //!
-//! v1 encodes; the `Name` codec currently covers the single-CN text form used by
-//! all CRL examples (full `Name` / `#6.121(bytes)` is a TODO). Decode + sign +
-//! verify land next.
+//! `authoritySubject` and `issuer` are `NameVariant` values: `[0, bytes]` with
+//! the DER-encoded name of an X.509 certificate, or `[4, Name]` with the name
+//! of a C509 certificate. The C509 `Name` codec covers the single-CN text form
+//! used by all CRL examples.
 
 use crate::lcbor;
 
-use crate::common::{encode_extensions, Extension, Name, CBOR_NULL};
+use crate::common::{encode_extensions, Extension, NameVariant, CBOR_NULL};
 use crate::time;
 
 /// `RevokedCertsControl`: fixed-width parameters for one issuer's entries.
@@ -71,7 +72,7 @@ pub struct RemovedCert {
 #[derive(Clone, Debug)]
 pub struct PerIssuerRevokedCerts {
     /// `None` ⇒ encoded as `null` ⇒ issuer is the CRL's own `authoritySubject`.
-    pub issuer: Option<Name>,
+    pub issuer: Option<NameVariant>,
     pub control: Option<RevokedCertsControl>,
     pub extensions: Vec<Extension>,
     pub revoked: Vec<RevokedCert>,
@@ -83,7 +84,7 @@ pub struct PerIssuerRevokedCerts {
 pub struct CrlInfo {
     pub crl_type: u64,
     pub signature_algorithm: i64,
-    pub authority_subject: Name,
+    pub authority_subject: NameVariant,
     pub authority_key_identifier: Vec<u8>,
     pub crl_number: u64,
     pub this_update: u64,
@@ -95,9 +96,9 @@ pub struct CrlInfo {
     pub crl_extensions: Vec<Extension>,
 }
 
-/// A full `C509CRL`.
+/// A full `C509CertificateList`.
 #[derive(Clone, Debug)]
-pub struct C509Crl {
+pub struct C509CertificateList {
     pub info: CrlInfo,
     pub revoked_certs_list: Option<Vec<PerIssuerRevokedCerts>>,
     /// Set by `sign()`; required by `encode()`.
@@ -125,15 +126,6 @@ fn pad_serial(serial: &[u8], len: usize) -> Vec<u8> {
     out
 }
 
-/// Serial as an integer for sorting (serials here are small fixed-width values).
-fn serial_key(serial: &[u8]) -> u128 {
-    let mut k = 0u128;
-    for &b in serial {
-        k = (k << 8) | b as u128;
-    }
-    k
-}
-
 impl PerIssuerRevokedCerts {
     /// Encode `revokedCerts` (or `removedFromCRLCerts`) as a CBOR byte string,
     /// or `null` when empty. `with_reason` includes the reason byte.
@@ -144,7 +136,8 @@ impl PerIssuerRevokedCerts {
         let with_reason = c.flags & RevokedCertsControl::FLAG_REASON != 0;
         let mut entries: Vec<&RevokedCert> = self.revoked.iter().collect();
         if c.flags & RevokedCertsControl::FLAG_SORTED != 0 {
-            entries.sort_by_key(|e| serial_key(&e.serial));
+            // Equal-length big-endian values sort like the integers they encode.
+            entries.sort_by_key(|e| pad_serial(&e.serial, c.serial_number_length));
         }
         let mut body = Vec::new();
         for e in entries {
@@ -166,7 +159,8 @@ impl PerIssuerRevokedCerts {
         }
         let mut entries: Vec<&RemovedCert> = self.removed.iter().collect();
         if c.flags & RevokedCertsControl::FLAG_SORTED != 0 {
-            entries.sort_by_key(|e| serial_key(&e.serial));
+            // Equal-length big-endian values sort like the integers they encode.
+            entries.sort_by_key(|e| pad_serial(&e.serial, c.serial_number_length));
         }
         let mut body = Vec::new();
         for e in entries {
@@ -193,7 +187,7 @@ impl PerIssuerRevokedCerts {
     }
 }
 
-impl C509Crl {
+impl C509CertificateList {
     /// The ten `TBSCertList` elements, each as a complete CBOR item.
     fn tbs_items(&self) -> Vec<Vec<u8>> {
         let i = &self.info;
@@ -232,7 +226,7 @@ impl C509Crl {
         self.tbs_items().concat()
     }
 
-    /// Encode the full `C509CRL` array (requires `signature_value`).
+    /// Encode the full `C509CertificateList` array (requires `signature_value`).
     pub fn encode(&self) -> Vec<u8> {
         let mut items = self.tbs_items();
         items.push(lcbor::lcbor_bytes(&self.signature_value));
@@ -241,8 +235,18 @@ impl C509Crl {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use crate::common::Name;
+
+    /// The example serial numbers: a 2-byte pattern repeated to 16 bytes.
+    fn serial16(pattern: u16) -> Vec<u8> {
+        pattern.to_be_bytes().repeat(8)
+    }
+
+    fn c509_name(cn: &str) -> NameVariant {
+        NameVariant::C509(Name::Text(cn.to_string()))
+    }
 
     const AKI: [u8; 20] = [
         0x2f, 0x45, 0xe7, 0x8d, 0x2c, 0xae, 0xdf, 0x36, 0x8c, 0xdf,
@@ -253,7 +257,7 @@ mod tests {
         CrlInfo {
             crl_type: 0,
             signature_algorithm: crate::registry::SIG_ED25519,
-            authority_subject: Name::Text("test crlocsp-ca".to_string()),
+            authority_subject: c509_name("test crlocsp-ca"),
             authority_key_identifier: AKI.to_vec(),
             crl_number,
             this_update,
@@ -270,20 +274,20 @@ mod tests {
         full[1..full.len() - 66].to_vec()
     }
 
-    const CRL_NO_REVOKED: &str = "8b000c6f746573742063726c6f6373702d6361542f45e78d2c\
-aedf368cdf53c39005d492450e1056011a6775d7001a00093a80f680f6584013834f4e38aa9f0dc5b8d21c86\
-50c776a6d961c31c894c36a71a6433f5ed7d30e67f787f13c7e4c349b2848a181fdbbce361a14c220021c4a2\
-67367ad5f1d90d";
+    pub(crate) const CRL_NO_REVOKED: &str = "8b000c82046f746573742063726c6f6373702d6361542f45e78d2caedf368cdf53c39005d492450e1056011a\
+6775d7001a00093a80f680f65840c0b34844655b30e03dfba07705452fd5f9394b083430acdb679fee32a450\
+3f05719e546838897f9f5dc9a509c3cbdbcb32b4780ec76ddb5ef2aaad7a92a4f20e";
 
-    const CRL_REVOKED: &str = "8b000c6f746573742063726c6f6373702d6361542f45e78d2caedf36\
-8cdf53c39005d492450e1056021a677c71721a00093a80f68085f6840302031a677488728218571a67748580\
-5824112206978006123400000001334403f480065566015180065678054600009abc02a30000f6584070bb7a\
-38065fbcabfe615170f05a9a9fe83dc892d5f735812b2a053af4b300eb466babb4f1a387cdce90d8302c680b7\
-7aa61566423d7c235f7bd31344cf7f405";
+    pub(crate) const CRL_REVOKED: &str = "8b000c82046f746573742063726c6f6373702d6361542f45e78d2caedf368cdf53c39005d492450e1056021a\
+677c71721a00093a80f68085f6840310031a677488728218801a677485805878112211221122112211221122\
+1122112206978006123412341234123412341234123412340000000133443344334433443344334433443344\
+03f4800655665566556655665566556655665566015180065678567856785678567856785678567805460000\
+9abc9abc9abc9abc9abc9abc9abc9abc02a30000f65840e4bcf220cecfb32410fb6ad0b90993f87cb3630f39\
+6cff0016cbe45a86315edc53f3c5275188a53da4912ca2e37c4c5154349cb1e3ac3f4414579c7e1ce65c0d";
 
     #[test]
     fn tbs_matches_no_revoked_example() {
-        let crl = C509Crl {
+        let crl = C509CertificateList {
             info: base_info(1, 1735776000, 1736380800),
             revoked_certs_list: None,
             signature_value: vec![],
@@ -305,7 +309,7 @@ MC4CAQAwBQYDK2VwBCIEIDP+AdMbqXudBAN3YNAwoR0i3nl4IuoSSA6Hazy2oAKc\n\
 
     #[test]
     fn signs_no_revoked_example_with_published_ca_key() {
-        let mut crl = C509Crl {
+        let mut crl = C509CertificateList {
             info: base_info(1, 1735776000, 1736380800),
             revoked_certs_list: None,
             signature_value: vec![],
@@ -328,34 +332,37 @@ MC4CAQAwBQYDK2VwBCIEIDP+AdMbqXudBAN3YNAwoR0i3nl4IuoSSA6Hazy2oAKc\n\
         0x4a, 0x19, 0xbc, 0xe2, 0xd6, 0x60, 0x88, 0x47, 0x22, 0xb6,
     ];
 
-    /* Updated to draft commit ab1a214 ("add text of absolute date"): the
-     * removedFromCRLCerts dates were corrected from all-zero to staggered
-     * offsets (0e10/1c20/2a30 = +1h/+2h/+3h from baseDate), which changes the
-     * TBS and the signature. */
-    const CRL_DELTA: &str = "8b000c6f746573742063726c6f6373702d6361542f45e78d2caedf368cdf53c39005d492450e1056031a677dc2f21a0002a300028085f6840302021a677d1a32804f34120000017856a84800bc9aa7d0004c11220e1033441c2055662a305840369c3e6412e9d0537cd39ea1da40c68c32b4ec0e5678650d6af73677a5a0cf37f1cde75d663de3749101f4354ccd6d8d05773887650046932b583c5365d7eb0b";
+    pub(crate) const CRL_DELTA: &str = "8b000c82046f746573742063726c6f6373702d6361542f45e78d2caedf368cdf53c39005d492450e1056031a\
+677dc2f21a0002a300028085f6840310021a677d1a3280583934123412341234123412341234123412000001\
+78567856785678567856785678567856a84800bc9abc9abc9abc9abc9abc9abc9abc9aa7d000583611221122\
+1122112211221122112211220e10334433443344334433443344334433441c20556655665566556655665566\
+556655662a305840070cc4db7217d0a23ac5b6808602290e7d58e3d8ac2bec32936f27c7271b26b4bc646dc8\
+cdcbcf3f513cbc734df36b2dbd8a1b237e1fb26342928497985ae706";
 
-    const CRL_INDIRECT: &str = "8b000c6a63726c2d7369676e65725409e433582556550a27db4a19\
-bce2d660884722b6041a677c71721a00093a80f6808a6f746573742063726c6f6373702d6361840302031a677\
-4887280521234000000015678054600009abc02a30000f66a6578616d706c65204341840302031a6775d9f280\
-52112205460006334402a30006556600000006f65840f00d6270f91486a7f378d06f01a807e64e086bb366be3\
-a1592ce4a64bffd621f30e2ab93766b4f8818116ab7da7bedf7c3ebcbdeac6d0455f5f5669712006205";
+    pub(crate) const CRL_INDIRECT: &str = "8b000c82046a63726c2d7369676e65725409e433582556550a27db4a19bce2d660884722b6041a677c71721a\
+00093a80f6808a82046f746573742063726c6f6373702d6361840310031a6774887280583c12341234123412\
+3412341234123412340000000156785678567856785678567856785678054600009abc9abc9abc9abc9abc9a\
+bc9abc9abc02a30000f682046a6578616d706c65204341840310031a6775d9f280583c112211221122112211\
+22112211221122054600063344334433443344334433443344334402a3000655665566556655665566556655\
+66556600000006f65840514a1e910a7cbb56e652b18779a8dc6427dd55b5313dd1f20dde47777a6f6b3d8398\
+8991828092278e7088e7fdbd40d107b9f30b6ac0e4219ce495cf0caec70a";
 
     #[test]
     fn tbs_matches_delta_example() {
         let base_date = 1736251954;
         let rc = |csn: u16, off: u16, reason: u8| RevokedCert {
-            serial: csn.to_be_bytes().to_vec(),
+            serial: serial16(csn),
             revocation_date: base_date + off as u64,
             reason: Some(reason),
         };
         let rm = |csn: u16, off: u16| RemovedCert {
-            serial: csn.to_be_bytes().to_vec(),
+            serial: serial16(csn),
             removal_date: base_date + off as u64,
         };
         let per = PerIssuerRevokedCerts {
             issuer: None,
             control: Some(RevokedCertsControl {
-                flags: 0x03, serial_number_length: 2, date_length: 2, base_date,
+                flags: 0x03, serial_number_length: 16, date_length: 2, base_date,
             }),
             extensions: vec![],
             revoked: vec![rc(0x3412, 0x0000, 1), rc(0x7856, 0xa848, 0), rc(0xbc9a, 0xa7d0, 0)],
@@ -363,7 +370,7 @@ a1592ce4a64bffd621f30e2ab93766b4f8818116ab7da7bedf7c3ebcbdeac6d0455f5f5669712006
         };
         let mut info = base_info(3, 1736295154, 1736467954);
         info.base_crl_number = Some(2);
-        let crl = C509Crl { info, revoked_certs_list: Some(vec![per]), signature_value: vec![] };
+        let crl = C509CertificateList { info, revoked_certs_list: Some(vec![per]), signature_value: vec![] };
         assert_eq!(hex::encode(crl.encode_tbs()),
                    hex::encode(example_tbs(CRL_DELTA)));
     }
@@ -373,25 +380,25 @@ a1592ce4a64bffd621f30e2ab93766b4f8818116ab7da7bedf7c3ebcbdeac6d0455f5f5669712006
         let mk = |base_date: u64, entries: &[(u16, u32, u8)]| PerIssuerRevokedCerts {
             issuer: None, // set by caller
             control: Some(RevokedCertsControl {
-                flags: 0x03, serial_number_length: 2, date_length: 3, base_date,
+                flags: 0x03, serial_number_length: 16, date_length: 3, base_date,
             }),
             extensions: vec![],
             revoked: entries.iter().map(|&(csn, off, r)| RevokedCert {
-                serial: csn.to_be_bytes().to_vec(),
+                serial: serial16(csn),
                 revocation_date: base_date + off as u64,
                 reason: Some(r),
             }).collect(),
             removed: vec![],
         };
         let mut g0 = mk(1735690354, &[(0x1234, 0x000000, 1), (0x5678, 0x054600, 0), (0x9abc, 0x02a300, 0)]);
-        g0.issuer = Some(Name::Text("test crlocsp-ca".to_string()));
+        g0.issuer = Some(c509_name("test crlocsp-ca"));
         let mut g1 = mk(1735776754, &[(0x1122, 0x054600, 6), (0x3344, 0x02a300, 6), (0x5566, 0x000000, 6)]);
-        g1.issuer = Some(Name::Text("example CA".to_string()));
+        g1.issuer = Some(c509_name("example CA"));
 
         let info = CrlInfo {
             crl_type: 0,
             signature_algorithm: crate::registry::SIG_ED25519,
-            authority_subject: Name::Text("crl-signer".to_string()),
+            authority_subject: c509_name("crl-signer"),
             authority_key_identifier: AKI_SIGNER.to_vec(),
             crl_number: 4,
             this_update: 1736208754,
@@ -399,7 +406,7 @@ a1592ce4a64bffd621f30e2ab93766b4f8818116ab7da7bedf7c3ebcbdeac6d0455f5f5669712006
             base_crl_number: None,
             crl_extensions: vec![],
         };
-        let crl = C509Crl { info, revoked_certs_list: Some(vec![g0, g1]), signature_value: vec![] };
+        let crl = C509CertificateList { info, revoked_certs_list: Some(vec![g0, g1]), signature_value: vec![] };
         assert_eq!(hex::encode(crl.encode_tbs()),
                    hex::encode(example_tbs(CRL_INDIRECT)));
     }
@@ -408,13 +415,13 @@ a1592ce4a64bffd621f30e2ab93766b4f8818116ab7da7bedf7c3ebcbdeac6d0455f5f5669712006
     fn tbs_matches_revoked_example() {
         let control = RevokedCertsControl {
             flags: 0x03,                 // sorted + with reason
-            serial_number_length: 2,
+            serial_number_length: 16,
             date_length: 3,
             base_date: 1735690354,
         };
         // Entries listed out of order to exercise the sort.
         let rc = |csn: u16, off: u32, reason: u8| RevokedCert {
-            serial: csn.to_be_bytes().to_vec(),
+            serial: serial16(csn),
             revocation_date: 1735690354 + off as u64,
             reason: Some(reason),
         };
@@ -422,7 +429,7 @@ a1592ce4a64bffd621f30e2ab93766b4f8818116ab7da7bedf7c3ebcbdeac6d0455f5f5669712006
             issuer: None,
             control: Some(control),
             extensions: vec![Extension {
-                id: 87,                  // ExpiredCertsOnCRL
+                id: 128,                 // ExpiredCertsOnCRL (suggested value)
                 value: time::encode_abs(1735689600),
             }],
             revoked: vec![
@@ -435,7 +442,7 @@ a1592ce4a64bffd621f30e2ab93766b4f8818116ab7da7bedf7c3ebcbdeac6d0455f5f5669712006
             ],
             removed: vec![],
         };
-        let crl = C509Crl {
+        let crl = C509CertificateList {
             info: base_info(2, 1736208754, 1736813554),
             revoked_certs_list: Some(vec![per]),
             signature_value: vec![],

@@ -121,7 +121,7 @@ pub fn ecdsa_sha256_digest(tbs: &[u8]) -> Vec<u8> {
 
 // --- ergonomic signing/verification on the structures ----------------------
 
-impl crate::crl::C509Crl {
+impl crate::crl::C509CertificateList {
     /// Sign the CRL, setting `signature_value`.
     pub fn sign(&mut self, privkey_pem: &str) -> Result<(), SignError> {
         let sig = sign(&self.encode_tbs(), privkey_pem, self.info.signature_algorithm)?;
@@ -151,13 +151,13 @@ impl crate::ocsp_resp::C509OcspResponse {
 }
 
 impl crate::ocsp_req::C509OcspRequest {
-    /// Verify a signed request against `pubkey`. Returns `NotSigned` for the
-    /// unsigned request types.
+    /// Verify a signed basic request against `pubkey`. Returns `NotSigned` for
+    /// an unsigned basic request and for a simple request.
     pub fn verify(&self, pubkey: &[u8]) -> Result<(), VerifyError> {
         use crate::ocsp_req::C509OcspRequest::*;
         match self {
-            Signed { signature_algorithm, signature_value, .. } =>
-                verify(&self.encode_tbs(), signature_value, pubkey, *signature_algorithm),
+            Basic { signature: Some(s), .. } =>
+                verify(&self.encode_tbs(), &s.signature_value, pubkey, s.signature_algorithm),
             _ => Err(VerifyError::NotSigned),
         }
     }
@@ -166,8 +166,8 @@ impl crate::ocsp_req::C509OcspRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::crl::{C509Crl, CrlInfo};
-    use crate::common::Name;
+    use crate::crl::{C509CertificateList, CrlInfo};
+    use crate::common::{Name, NameVariant};
 
     // Fixed PKCS#8 test keys (generated once; test credentials only).
     const ED_PEM: &str = "-----BEGIN PRIVATE KEY-----\n\
@@ -192,12 +192,12 @@ LDeB+bVSvgJWg4BROG/yPW9ChJPA4Fsv6/Y+FYkJtaehDVTfkr5w1t/D\n\
             .to_encoded_point(false).as_bytes().to_vec()
     }
 
-    fn sample_crl(sig_alg: i64) -> C509Crl {
-        C509Crl {
+    fn sample_crl(sig_alg: i64) -> C509CertificateList {
+        C509CertificateList {
             info: CrlInfo {
                 crl_type: 0,
                 signature_algorithm: sig_alg,
-                authority_subject: Name::Text("test crlocsp-ca".to_string()),
+                authority_subject: NameVariant::C509(Name::Text("test crlocsp-ca".to_string())),
                 authority_key_identifier: vec![0u8; 20],
                 crl_number: 1,
                 this_update: 1735776000,
@@ -240,5 +240,63 @@ LDeB+bVSvgJWg4BROG/yPW9ChJPA4Fsv6/Y+FYkJtaehDVTfkr5w1t/D\n\
         let mut bad = crl.clone();
         bad.signature_value[10] ^= 0x01;
         assert_eq!(bad.verify(&pk), Err(VerifyError::BadSignature));
+    }
+}
+
+#[cfg(test)]
+mod example_signatures {
+    //! The signatures of the draft's examples verify with the public keys of
+    //! the draft's helper certificates (all Ed25519).
+    use crate::crl::tests::{CRL_DELTA, CRL_INDIRECT, CRL_NO_REVOKED, CRL_REVOKED};
+    use crate::crl::C509CertificateList;
+    use crate::decode::tests::{
+        BASIC_RESP_WITH_CERT, BASIC_RESP_WITH_CHAIN, SIGNED_REQ_WITH_CERT, SIGNED_REQ_WITH_CHAIN,
+    };
+    use crate::ocsp_req::tests::{SIGNED_REQ_NO_CERT, UNSIGNED_REQ};
+    use crate::ocsp_req::C509OcspRequest;
+    use crate::ocsp_resp::tests::{BASIC_RESP, SIMPLE_RESP};
+    use crate::ocsp_resp::C509OcspResponse;
+    use super::VerifyError;
+
+    // subjectPublicKey of the CA, CRL signer, OCSP requestor and OCSP responder
+    // certificates.
+    const CA_KEY: &str = "5ef8a355a001a7c50d23494701208131a4bb2ab920d40bfb0ee1f6ab28ff7400";
+    const CRL_SIGNER_KEY: &str = "c9ba1ec496dacb97aed087ade390f398fbd477871ee9203817ec0e31902789ff";
+    const REQUESTOR_KEY: &str = "04530b1764edd4b4e33ab44af0f838961c007176d74b6a3546ecb7fd57320dd3";
+    const RESPONDER_KEY: &str = "81947bbc248aac79738211a8d75bf92cb777d994073df23ae06380ef2c573976";
+
+    fn h(s: &str) -> Vec<u8> {
+        hex::decode(s).unwrap()
+    }
+
+    #[test]
+    fn crl_examples_verify() {
+        for example in [CRL_NO_REVOKED, CRL_REVOKED, CRL_DELTA] {
+            let crl = C509CertificateList::decode(&h(example)).unwrap();
+            assert_eq!(crl.verify(&h(CA_KEY)), Ok(()));
+            assert_eq!(crl.verify(&h(CRL_SIGNER_KEY)), Err(VerifyError::BadSignature));
+        }
+        let indirect = C509CertificateList::decode(&h(CRL_INDIRECT)).unwrap();
+        assert_eq!(indirect.verify(&h(CRL_SIGNER_KEY)), Ok(()));
+    }
+
+    #[test]
+    fn signed_request_examples_verify() {
+        for example in [SIGNED_REQ_NO_CERT, SIGNED_REQ_WITH_CERT, SIGNED_REQ_WITH_CHAIN] {
+            let req = C509OcspRequest::decode(&h(example)).unwrap();
+            assert_eq!(req.verify(&h(REQUESTOR_KEY)), Ok(()));
+            assert_eq!(req.verify(&h(RESPONDER_KEY)), Err(VerifyError::BadSignature));
+        }
+        let unsigned = C509OcspRequest::decode(&h(UNSIGNED_REQ)).unwrap();
+        assert_eq!(unsigned.verify(&h(REQUESTOR_KEY)), Err(VerifyError::NotSigned));
+    }
+
+    #[test]
+    fn response_examples_verify() {
+        for example in [SIMPLE_RESP, BASIC_RESP, BASIC_RESP_WITH_CERT, BASIC_RESP_WITH_CHAIN] {
+            let resp = C509OcspResponse::decode(&h(example)).unwrap();
+            assert_eq!(resp.verify(&h(RESPONDER_KEY)), Ok(()));
+            assert_eq!(resp.verify(&h(CA_KEY)), Err(VerifyError::BadSignature));
+        }
     }
 }
