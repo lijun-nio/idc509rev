@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-01T12:51:08.907468+00:00",
+  "timestamp": "2026-12-03T22:42:25.544297+00:00",
   "repo": "lijun-nio/idc509rev",
   "labels": [
     {
@@ -2106,18 +2106,26 @@
       "labels": [],
       "body": "See #39 ",
       "createdAt": "2026-11-30T19:20:35Z",
-      "updatedAt": "2026-11-30T19:27:46Z",
+      "updatedAt": "2026-12-03T03:23:29Z",
       "baseRepository": "lijun-nio/idc509rev",
       "baseRefName": "main",
       "baseRefOid": "8a34532641a6ab7a62e40a8480574435a289a4fe",
       "headRepository": "lijun-nio/idc509rev",
       "headRefName": "ligefei-feedback",
-      "headRefOid": "5696f1b632bdae161d77e9eea95964a54c831056",
+      "headRefOid": "8b2be79375604b96159ca488985fe4e900e73c2f",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
       "mergeCommit": null,
-      "comments": [],
+      "comments": [
+        {
+          "author": "ligefeiBouncycastle",
+          "authorAssociation": "NONE",
+          "body": "Thanks, Lijun. I re-ran my prototype against 5696f1b. All 14 examples parse and re-encode byte for byte, the 11 signatures verify and re-sign identically, the certificate hashes match, and all 42 stated sizes and reductions match the data. E1 to E4 and T1 to T15 are addressed; for T6 you chose to treat unknown reason codes as revoked rather than reject them, which is fine with me.\r\n\r\nI also checked the example files added in 8b2be79. The 50 files the draft cites match its inline data byte for byte, each .bin and .der matches its .hex or .pem, all X.509 and C509 signatures verify, and each type 3 certificate converts to exactly its x509cert.pem. One fix: the link in \"Location of Test Vectors\" returns 404. Suggest https://github.com/lijun-nio/idc509rev/tree/main/examples-version-02, which works once this PR is merged; a link to the ligefei-feedback branch would break when the branch is deleted.\r\n\r\nSome points on the new text:\r\n\r\n1. invalidityDate (CRL Entry Extensions). The new text puts the invalidity date in place of the revocation date: MUST when translating an X.509 CRL entry or an OCSP status, SHOULD for C509 issuers and responders. RFC 5280 Section 5.3.2 keeps the two dates apart: the revocation date is when the CA processed the revocation, and \"the revocation date SHOULD NOT precede the date of issue of earlier CRLs\". A compromise date usually does precede earlier CRLs. A relying party that compares the revocation date with an earlier CRL, or with a time of use, then gets a different answer from the C509 CRL than from the X.509 one. The examples also say the two forms are not convertible, while this paragraph defines a conversion. Suggest keeping the RFC 5280 meaning and dropping both requirements, so that invalidityDate is simply not carried.\r\n\r\n2. Future Use values (Common Types). The text lets extensionID take values from the Private Use and Future Use ranges of the \"C509 Extensions\" registry. IANA lists 32768-65535 as Reserved for Private Use and 65536 and above as Reserved for Future Use. Using reserved or unassigned values can clash with a later assignment. Suggest: Private Use values MAY be used; any other value MUST be registered.\r\n\r\n3. Reason code 8 on receipt. Senders MUST NOT put 8 in revokedCerts or RevokedInfo, but the text does not say what a receiver does if one arrives. Suggest: treat the certificate as revoked, as for an unrecognized code, so that no implementation reads 8 as a removal.\r\n\r\n4. Scope (CRL Extensions). The new sentence that a relying party must establish that a C509 CRL covers the certificate does not say how. As a C509 CRL cannot be scoped, suggest saying that it covers all certificates of authoritySubject and of each issuer in revokedCertsList. An indirect C509 CRL would then be used where RFC 5280 Section 6.3.3 (b)(1) accepts an indirect CRL, i.e. where the certificate's cRLDistributionPoints names the CRL issuer in cRLIssuer.\r\n\r\n5. Repeated serial numbers. Receivers MUST now reject a repeated serial number, also across revokedCerts and removedFromCRLCerts. With bit 0 of flags set this takes one pass. With it clear, a receiver has to keep every serial number of the issuer, even to look up one certificate. Suggest making bit 0 mandatory, or applying the receiver check only to sorted lists.\r\n\r\n6. Implementation #1. c509rev was last changed on 2026-11-18. It still encodes authoritySubject as a plain Name and OCSP serial numbers as serialNumberHash. So the statement that its output matches the examples byte for byte no longer holds for this text.",
+          "createdAt": "2026-12-03T03:23:29Z",
+          "updatedAt": "2026-12-03T03:23:29Z"
+        }
+      ],
       "reviews": []
     }
   ]
