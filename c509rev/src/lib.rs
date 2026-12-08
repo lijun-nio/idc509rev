@@ -24,18 +24,17 @@ pub mod crl;
 pub mod ocsp_req;
 pub mod ocsp_resp;
 pub mod decode;
+pub mod check;
 pub mod sign;
 pub mod pem;
 
 /// crlType / ocspRequestType / ocspResponseType discriminators (draft).
 pub mod discriminator {
-    /// `C509CRL` — the only CRL type defined.
-    pub const CRL_C509: u64 = 0;
+    /// `C509CertificateList` of type "Basic" — the only CRL type defined.
+    pub const CRL_BASIC: u64 = 0;
 
-    /// `C509UnsignedOCSPRequest`.
-    pub const OCSP_REQ_UNSIGNED: u64 = 0;
-    /// `C509SignedOCSPRequest`.
-    pub const OCSP_REQ_SIGNED: u64 = 1;
+    /// `C509BasicOCSPRequest` (unsigned or signed).
+    pub const OCSP_REQ_BASIC: u64 = 1;
     /// `C509SimpleOCSPRequest`.
     pub const OCSP_REQ_SIMPLE: u64 = 2;
 
