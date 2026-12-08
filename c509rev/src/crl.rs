@@ -18,27 +18,96 @@
 //! the DER-encoded name of an X.509 certificate, or `[4, Name]` with the name
 //! of a C509 certificate. The C509 `Name` codec covers the single-CN text form
 //! used by all CRL examples.
+//!
+//! The draft constrains what a sender may put in a CRL beyond the CDDL: the
+//! lengths in `revokedCertsControl` are the smallest that fit, an issuer and a
+//! serial number appear once, and so on. [`RevokedCertsControl::for_entries`]
+//! derives a conforming control from the entries, and
+//! [`C509CertificateList::validate`] checks a whole CRL against those rules;
+//! `sign()` refuses a CRL that fails it.
+
+use std::collections::HashSet;
 
 use crate::lcbor;
 
-use crate::common::{encode_extensions, Extension, NameVariant, CBOR_NULL};
+use crate::certhash::SERIAL_NUMBER_MAX;
+use crate::common::{duplicate_extension, encode_extensions, Extension, NameVariant, CBOR_NULL};
+use crate::registry;
 use crate::time;
 
+/// The reason code `removeFromCRL` of RFC 5280. It is not a revocation reason
+/// in a C509 CRL; removals are listed in `removedFromCRLCerts`.
+pub const REASON_REMOVE_FROM_CRL: u8 = 8;
+
 /// `RevokedCertsControl`: fixed-width parameters for one issuer's entries.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RevokedCertsControl {
-    /// bit 0 (0x01) = entries sorted ascending by serial; bit 1 (0x02) = each
-    /// entry carries a reason byte.
+    /// [`Self::FLAG_SORTED`] and [`Self::FLAG_REASON`]; the other bits are
+    /// reserved and zero.
     pub flags: u64,
+    /// Length of each serial number: the smallest that fits the largest one.
     pub serial_number_length: usize,
+    /// Length of each date offset: the smallest that fits the largest one, or
+    /// 0 when the entries carry no dates.
     pub date_length: usize,
     /// Reference time; entry dates are stored as non-negative offsets from it.
+    /// 0 when the entries carry no dates.
     pub base_date: u64,
 }
 
+/// The smallest positive number of bytes that can encode `value`.
+fn min_len(value: u64) -> usize {
+    ((u64::BITS - value.leading_zeros()) as usize).div_ceil(8).max(1)
+}
+
+/// A big-endian serial number without its leading zero bytes.
+fn serial_value(serial: &[u8]) -> &[u8] {
+    let zeros = serial.iter().take_while(|&&b| b == 0).count();
+    &serial[zeros..]
+}
+
 impl RevokedCertsControl {
-    const FLAG_SORTED: u64 = 0x01;
-    const FLAG_REASON: u64 = 0x02;
+    /// `flags` bit 0: the entries of both lists are in strictly ascending
+    /// order of serial number.
+    pub const FLAG_SORTED: u64 = 0x01;
+    /// `flags` bit 1: each revoked entry carries a reason code.
+    pub const FLAG_REASON: u64 = 0x02;
+
+    /// The control for the given entries of one issuer, or `None` when there
+    /// are none (`revokedCertsControl` is then `null`).
+    ///
+    /// `serial_number_length` is the smallest length that fits the largest
+    /// serial number. With `with_dates`, `base_date` is the earliest date and
+    /// `date_length` the smallest length that fits the largest offset from it;
+    /// without, both are 0 and the entries are encoded without dates. The
+    /// reason flag is set when a revoked entry has a reason code. The sorted
+    /// flag is set, so the entries are encoded in ascending order of serial
+    /// number; clear [`Self::FLAG_SORTED`] to keep the given order.
+    pub fn for_entries(
+        revoked: &[RevokedCert],
+        removed: &[RemovedCert],
+        with_dates: bool,
+    ) -> Option<RevokedCertsControl> {
+        let serials = revoked.iter().map(|e| &e.serial).chain(removed.iter().map(|e| &e.serial));
+        let serial_number_length = serials.map(|s| serial_value(s).len()).max()?.max(1);
+        let mut flags = Self::FLAG_SORTED;
+        if revoked.iter().any(|e| e.reason.is_some()) {
+            flags |= Self::FLAG_REASON;
+        }
+        let (date_length, base_date) = if with_dates {
+            let dates = || {
+                revoked.iter().map(|e| e.revocation_date)
+                    .chain(removed.iter().map(|e| e.removal_date))
+            };
+            // Both are `Some`: there is at least one entry.
+            let earliest = dates().min()?;
+            let latest = dates().max()?;
+            (min_len(latest - earliest), earliest)
+        } else {
+            (0, 0)
+        };
+        Some(RevokedCertsControl { flags, serial_number_length, date_length, base_date })
+    }
 
     fn encode(&self) -> Vec<u8> {
         lcbor::lcbor_array(&[
@@ -56,8 +125,10 @@ pub struct RevokedCert {
     /// Big-endian serial number (any length; left-padded to `serialNumberLength`).
     pub serial: Vec<u8>,
     /// Absolute revocation time (POSIX); stored as an offset from `base_date`.
+    /// Not encoded, and 0 after decoding, when the control's `date_length` is 0.
     pub revocation_date: u64,
-    /// Reason code byte (included iff the control's reason flag is set).
+    /// Reason code byte (included iff the control's reason flag is set; `None`
+    /// is then encoded as 0, unspecified).
     pub reason: Option<u8>,
 }
 
@@ -65,6 +136,7 @@ pub struct RevokedCert {
 #[derive(Clone, Debug)]
 pub struct RemovedCert {
     pub serial: Vec<u8>,
+    /// Absolute removal time (POSIX); as `RevokedCert::revocation_date`.
     pub removal_date: u64,
 }
 
@@ -105,6 +177,88 @@ pub struct C509CertificateList {
     pub signature_value: Vec<u8>,
 }
 
+/// A rule for the contents of a CRL that [`C509CertificateList::validate`]
+/// found violated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CrlError {
+    /// `signatureAlgorithm` does not identify a signature algorithm.
+    SignatureAlgorithm(i64),
+    /// An extension appears more than once in one extensions field.
+    DuplicateExtension(i64),
+    /// `revokedCertsList` is an empty array, or says nothing: no entries, no
+    /// per-issuer extensions and no issuer but `authoritySubject`. It MUST be
+    /// `null`.
+    RevokedCertsListNotNull,
+    /// `issuer` repeats `authoritySubject`; it MUST be `null`.
+    IssuerIsAuthoritySubject,
+    /// An issuer appears in more than one `PerIssuerRevokedCerts`.
+    DuplicateIssuer,
+    /// `revokedCertsControl` is missing although there are entries, or present
+    /// although there are none.
+    ControlPresence,
+    /// A reserved bit of `flags` is set.
+    ReservedFlags,
+    /// A revoked entry has a reason code but the reason flag is not set.
+    ReasonWithoutFlag,
+    /// `removeFromCRL` (8) is used as a reason code.
+    RemoveFromCrlReason,
+    /// `removedFromCRLCerts` has entries but the CRL is not a delta CRL.
+    RemovedInFullCrl,
+    /// A serial number is longer than 20 bytes.
+    SerialNumberTooLong,
+    /// `serialNumberLength` is not the smallest length that fits the largest
+    /// serial number.
+    SerialNumberLength,
+    /// A serial number appears more than once in `revokedCerts` or
+    /// `removedFromCRLCerts`, or in both.
+    DuplicateSerialNumber,
+    /// `dateLength` is more than 8, or not the smallest length that fits the
+    /// largest offset from `baseDate`.
+    DateLength,
+    /// A revocation or removal date is earlier than `baseDate`.
+    DateBeforeBaseDate,
+    /// `baseDate` is not 0 although `dateLength` is 0.
+    BaseDateWithoutDates,
+}
+
+impl std::fmt::Display for CrlError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            CrlError::SignatureAlgorithm(id) =>
+                write!(f, "{id} does not identify a signature algorithm"),
+            CrlError::DuplicateExtension(id) =>
+                write!(f, "extension {id} appears more than once in one extensions field"),
+            CrlError::RevokedCertsListNotNull =>
+                write!(f, "revokedCertsList has nothing to say and must be null"),
+            CrlError::IssuerIsAuthoritySubject =>
+                write!(f, "an issuer identical to authoritySubject must be null"),
+            CrlError::DuplicateIssuer =>
+                write!(f, "an issuer appears in more than one PerIssuerRevokedCerts"),
+            CrlError::ControlPresence =>
+                write!(f, "revokedCertsControl must be present exactly when there are entries"),
+            CrlError::ReservedFlags => write!(f, "a reserved bit of flags is set"),
+            CrlError::ReasonWithoutFlag =>
+                write!(f, "a revoked entry has a reason code but the reason flag is not set"),
+            CrlError::RemoveFromCrlReason =>
+                write!(f, "removeFromCRL (8) is not a revocation reason"),
+            CrlError::RemovedInFullCrl =>
+                write!(f, "removedFromCRLCerts is only permitted in a delta CRL"),
+            CrlError::SerialNumberTooLong => write!(f, "a serial number is longer than 20 bytes"),
+            CrlError::SerialNumberLength =>
+                write!(f, "serialNumberLength is not the smallest that fits the serial numbers"),
+            CrlError::DuplicateSerialNumber =>
+                write!(f, "a serial number appears more than once for one issuer"),
+            CrlError::DateLength =>
+                write!(f, "dateLength is not the smallest that fits the date offsets"),
+            CrlError::DateBeforeBaseDate => write!(f, "a date is earlier than baseDate"),
+            CrlError::BaseDateWithoutDates =>
+                write!(f, "baseDate must be 0 when dateLength is 0"),
+        }
+    }
+}
+
+impl std::error::Error for CrlError {}
+
 /// Big-endian fixed-width encoding of `value`, left-padded with zeros to `len`.
 /// Panics if `value` does not fit in `len` bytes (a CA misconfiguration).
 fn fixed_be(value: u64, len: usize) -> Vec<u8> {
@@ -118,8 +272,9 @@ fn fixed_be(value: u64, len: usize) -> Vec<u8> {
     out
 }
 
-/// Left-pad a big-endian serial to `len` bytes (must not exceed `len`).
+/// Left-pad a big-endian serial to `len` bytes (its value must fit in `len`).
 fn pad_serial(serial: &[u8], len: usize) -> Vec<u8> {
+    let serial = serial_value(serial);
     assert!(serial.len() <= len, "serial wider than serialNumberLength");
     let mut out = vec![0u8; len];
     out[len - serial.len()..].copy_from_slice(serial);
@@ -143,7 +298,8 @@ impl PerIssuerRevokedCerts {
         for e in entries {
             body.extend_from_slice(&pad_serial(&e.serial, c.serial_number_length));
             if c.date_length > 0 {
-                let offset = e.revocation_date - c.base_date;
+                let offset = e.revocation_date.checked_sub(c.base_date)
+                    .expect("revocation date earlier than baseDate");
                 body.extend_from_slice(&fixed_be(offset, c.date_length));
             }
             if with_reason {
@@ -166,11 +322,75 @@ impl PerIssuerRevokedCerts {
         for e in entries {
             body.extend_from_slice(&pad_serial(&e.serial, c.serial_number_length));
             if c.date_length > 0 {
-                let offset = e.removal_date - c.base_date;
+                let offset = e.removal_date.checked_sub(c.base_date)
+                    .expect("removal date earlier than baseDate");
                 body.extend_from_slice(&fixed_be(offset, c.date_length));
             }
         }
         lcbor::lcbor_bytes(&body)
+    }
+
+    /// Check this entry against the rules for a sender; see
+    /// [`C509CertificateList::validate`].
+    fn validate(&self, delta: bool) -> Result<(), CrlError> {
+        if let Some(id) = duplicate_extension(&self.extensions) {
+            return Err(CrlError::DuplicateExtension(id));
+        }
+        if !self.removed.is_empty() && !delta {
+            return Err(CrlError::RemovedInFullCrl);
+        }
+        let has_entries = !self.revoked.is_empty() || !self.removed.is_empty();
+        let c = match &self.control {
+            Some(c) if has_entries => c,
+            None if !has_entries => return Ok(()),
+            _ => return Err(CrlError::ControlPresence),
+        };
+
+        if c.flags & !(RevokedCertsControl::FLAG_SORTED | RevokedCertsControl::FLAG_REASON) != 0 {
+            return Err(CrlError::ReservedFlags);
+        }
+        if self.revoked.iter().any(|e| e.reason == Some(REASON_REMOVE_FROM_CRL)) {
+            return Err(CrlError::RemoveFromCrlReason);
+        }
+        if c.flags & RevokedCertsControl::FLAG_REASON == 0
+            && self.revoked.iter().any(|e| e.reason.is_some())
+        {
+            return Err(CrlError::ReasonWithoutFlag);
+        }
+
+        let serials = || {
+            self.revoked.iter().map(|e| serial_value(&e.serial))
+                .chain(self.removed.iter().map(|e| serial_value(&e.serial)))
+        };
+        let longest = serials().map(<[u8]>::len).max().unwrap_or(0).max(1);
+        if longest > SERIAL_NUMBER_MAX {
+            return Err(CrlError::SerialNumberTooLong);
+        }
+        if c.serial_number_length != longest {
+            return Err(CrlError::SerialNumberLength);
+        }
+        let mut seen = HashSet::new();
+        if !serials().all(|s| seen.insert(s)) {
+            return Err(CrlError::DuplicateSerialNumber);
+        }
+
+        if c.date_length == 0 {
+            if c.base_date != 0 {
+                return Err(CrlError::BaseDateWithoutDates);
+            }
+            return Ok(());
+        }
+        let mut largest_offset = 0;
+        let dates = self.revoked.iter().map(|e| e.revocation_date)
+            .chain(self.removed.iter().map(|e| e.removal_date));
+        for date in dates {
+            let offset = date.checked_sub(c.base_date).ok_or(CrlError::DateBeforeBaseDate)?;
+            largest_offset = largest_offset.max(offset);
+        }
+        if c.date_length != min_len(largest_offset) {
+            return Err(CrlError::DateLength);
+        }
+        Ok(())
     }
 
     /// The 5 flattened array elements for this issuer.
@@ -231,6 +451,51 @@ impl C509CertificateList {
         let mut items = self.tbs_items();
         items.push(lcbor::lcbor_bytes(&self.signature_value));
         lcbor::lcbor_array(&items)
+    }
+
+    /// Check the CRL against the rules the draft sets for a sender, beyond the
+    /// structure itself: the signature algorithm produces a signature; an
+    /// extension appears once per extensions field; `revokedCertsList` is
+    /// `null` when it has nothing to say; an issuer appears once, and as `null`
+    /// when it is `authoritySubject`; `revokedCertsControl` is present exactly
+    /// when there are entries, with no reserved flag, the smallest
+    /// `serialNumberLength` and `dateLength`, a `baseDate` no later than any
+    /// date, and a `baseDate` of 0 when `dateLength` is 0; a serial number
+    /// appears once per issuer; `removeFromCRL` is not a reason code; and
+    /// `removedFromCRLCerts` is used only in a delta CRL.
+    ///
+    /// The value ranges of the integer fields and the contents of extensions
+    /// are not checked. A CRL that passes can be encoded without a panic.
+    /// `sign()` calls this; it can also be applied to a decoded CRL.
+    pub fn validate(&self) -> Result<(), CrlError> {
+        let i = &self.info;
+        if !registry::is_signature_algorithm(i.signature_algorithm) {
+            return Err(CrlError::SignatureAlgorithm(i.signature_algorithm));
+        }
+        if let Some(id) = duplicate_extension(&i.crl_extensions) {
+            return Err(CrlError::DuplicateExtension(id));
+        }
+        let Some(list) = &self.revoked_certs_list else { return Ok(()) };
+        let says_nothing = |per: &PerIssuerRevokedCerts| {
+            per.issuer.is_none() && per.extensions.is_empty()
+                && per.revoked.is_empty() && per.removed.is_empty()
+        };
+        if list.is_empty() || (list.len() == 1 && says_nothing(&list[0])) {
+            return Err(CrlError::RevokedCertsListNotNull);
+        }
+        let mut issuers: Vec<&NameVariant> = Vec::with_capacity(list.len());
+        for per in list {
+            if per.issuer.as_ref() == Some(&i.authority_subject) {
+                return Err(CrlError::IssuerIsAuthoritySubject);
+            }
+            let issuer = per.issuer.as_ref().unwrap_or(&i.authority_subject);
+            if issuers.contains(&issuer) {
+                return Err(CrlError::DuplicateIssuer);
+            }
+            issuers.push(issuer);
+            per.validate(i.base_crl_number.is_some())?;
+        }
+        Ok(())
     }
 }
 
@@ -449,5 +714,226 @@ bc9abc9abc02a30000f682046a6578616d706c65204341840310031a6775d9f280583c1122112211
         };
         assert_eq!(hex::encode(crl.encode_tbs()),
                    hex::encode(example_tbs(CRL_REVOKED)));
+    }
+
+    // ---- Rules for a sender ----
+
+    fn decode(example: &str) -> C509CertificateList {
+        C509CertificateList::decode(&hex::decode(example).unwrap()).unwrap()
+    }
+
+    /// The first `PerIssuerRevokedCerts` of a CRL.
+    fn first(crl: &mut C509CertificateList) -> &mut PerIssuerRevokedCerts {
+        &mut crl.revoked_certs_list.as_mut().unwrap()[0]
+    }
+
+    fn control(crl: &mut C509CertificateList) -> &mut RevokedCertsControl {
+        first(crl).control.as_mut().unwrap()
+    }
+
+    /// What `validate()` says about an example after `change`.
+    fn changed(example: &str, change: impl FnOnce(&mut C509CertificateList)) -> Result<(), CrlError> {
+        let mut crl = decode(example);
+        change(&mut crl);
+        crl.validate()
+    }
+
+    fn ctrl(flags: u64, serial_number_length: usize, date_length: usize, base_date: u64)
+        -> Option<RevokedCertsControl>
+    {
+        Some(RevokedCertsControl { flags, serial_number_length, date_length, base_date })
+    }
+
+    #[test]
+    fn control_for_entries_reproduces_the_examples() {
+        for example in [CRL_REVOKED, CRL_DELTA, CRL_INDIRECT] {
+            for per in decode(example).revoked_certs_list.unwrap() {
+                assert_eq!(RevokedCertsControl::for_entries(&per.revoked, &per.removed, true),
+                           per.control);
+            }
+        }
+        assert_eq!(first(&mut decode(CRL_REVOKED)).control, ctrl(3, 16, 3, 1735690354));
+        assert_eq!(first(&mut decode(CRL_DELTA)).control, ctrl(3, 16, 2, 1736251954));
+    }
+
+    #[test]
+    fn control_for_entries_is_the_smallest_that_fits() {
+        let for_entries = RevokedCertsControl::for_entries;
+        let mut revoked = vec![
+            RevokedCert { serial: vec![0x01, 0x00], revocation_date: 1300, reason: None },
+            // Leading zero bytes are not part of the value.
+            RevokedCert { serial: vec![0x00, 0x00, 0x05], revocation_date: 1000, reason: None },
+        ];
+        let removed = vec![RemovedCert { serial: vec![0x00], removal_date: 900 }];
+
+        assert_eq!(for_entries(&[], &[], true), None);
+        assert_eq!(for_entries(&[], &[], false), None);
+        // The earliest date is the base; the largest offset, 400, takes 2 bytes.
+        assert_eq!(for_entries(&revoked, &removed, true), ctrl(1, 2, 2, 900));
+        assert_eq!(for_entries(&revoked, &removed, false), ctrl(1, 2, 0, 0));
+        // Offsets that are all zero take one byte, and so does serial number 0.
+        assert_eq!(for_entries(&revoked[1..], &[], true), ctrl(1, 1, 1, 1000));
+        assert_eq!(for_entries(&[], &removed, true), ctrl(1, 1, 1, 900));
+        // 255 and 256 seconds apart.
+        revoked[0].revocation_date = 1255;
+        assert_eq!(for_entries(&revoked, &[], true), ctrl(1, 2, 1, 1000));
+        revoked[0].revocation_date = 1256;
+        assert_eq!(for_entries(&revoked, &[], true), ctrl(1, 2, 2, 1000));
+        // One reason code is enough for the reason flag.
+        revoked[1].reason = Some(1);
+        assert_eq!(for_entries(&revoked, &removed, true), ctrl(3, 2, 2, 900));
+
+        // The entries are encoded with those lengths, in ascending order.
+        let per = PerIssuerRevokedCerts {
+            issuer: None,
+            control: for_entries(&revoked, &removed, true),
+            extensions: vec![],
+            revoked,
+            removed,
+        };
+        let c = per.control.as_ref().unwrap();
+        assert_eq!(hex::encode(per.encode_revoked(c)), "4a00050064010100016400");
+        assert_eq!(hex::encode(per.encode_removed(c)), "4400000000");
+        let mut info = base_info(3, 1300, 2000);
+        info.base_crl_number = Some(2);
+        let crl = C509CertificateList { info, revoked_certs_list: Some(vec![per]), signature_value: vec![] };
+        assert_eq!(crl.validate(), Ok(()));
+    }
+
+    #[test]
+    fn validate_checks_signature_algorithm_and_extensions() {
+        for alg in [5, 14, 15, 16] {
+            assert_eq!(changed(CRL_NO_REVOKED, |c| c.info.signature_algorithm = alg),
+                       Err(CrlError::SignatureAlgorithm(alg)));
+        }
+        assert_eq!(changed(CRL_NO_REVOKED, |c| c.info.signature_algorithm = 0), Ok(()));
+
+        // An extension and its critical form are the same extension.
+        let ext = |id| Extension { id, value: CBOR_NULL.to_vec() };
+        assert_eq!(changed(CRL_NO_REVOKED, |c| c.info.crl_extensions = vec![ext(1), ext(2), ext(-1)]),
+                   Err(CrlError::DuplicateExtension(-1)));
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).extensions.push(ext(128))),
+                   Err(CrlError::DuplicateExtension(128)));
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).extensions.push(ext(129))), Ok(()));
+    }
+
+    #[test]
+    fn validate_checks_the_list_of_issuers() {
+        let nothing = || PerIssuerRevokedCerts {
+            issuer: None, control: None, extensions: vec![], revoked: vec![], removed: vec![],
+        };
+        let other = || Some(c509_name("example CA"));
+
+        assert_eq!(changed(CRL_NO_REVOKED, |c| c.revoked_certs_list = Some(vec![])),
+                   Err(CrlError::RevokedCertsListNotNull));
+        assert_eq!(changed(CRL_NO_REVOKED, |c| c.revoked_certs_list = Some(vec![nothing()])),
+                   Err(CrlError::RevokedCertsListNotNull));
+        // Another issuer, or an extension, is something to say.
+        assert_eq!(changed(CRL_NO_REVOKED, |c| {
+            c.revoked_certs_list = Some(vec![PerIssuerRevokedCerts { issuer: other(), ..nothing() }])
+        }), Ok(()));
+        assert_eq!(changed(CRL_NO_REVOKED, |c| {
+            let extensions = vec![Extension { id: 128, value: time::encode_abs(0) }];
+            c.revoked_certs_list = Some(vec![PerIssuerRevokedCerts { extensions, ..nothing() }])
+        }), Ok(()));
+
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).issuer = Some(c509_name("test crlocsp-ca"))),
+                   Err(CrlError::IssuerIsAuthoritySubject));
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).issuer = other()), Ok(()));
+
+        // The same name twice, and authoritySubject (null) twice.
+        assert_eq!(changed(CRL_INDIRECT, |c| first(c).issuer = other()),
+                   Err(CrlError::DuplicateIssuer));
+        assert_eq!(changed(CRL_INDIRECT, |c| {
+            for per in c.revoked_certs_list.as_mut().unwrap() {
+                per.issuer = None;
+            }
+        }), Err(CrlError::DuplicateIssuer));
+        assert_eq!(changed(CRL_INDIRECT, |c| first(c).issuer = None), Ok(()));
+    }
+
+    #[test]
+    fn validate_checks_the_control() {
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).control = None),
+                   Err(CrlError::ControlPresence));
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).revoked.clear()),
+                   Err(CrlError::ControlPresence));
+
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).flags |= 0x04),
+                   Err(CrlError::ReservedFlags));
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).flags = RevokedCertsControl::FLAG_SORTED),
+                   Err(CrlError::ReasonWithoutFlag));
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).revoked[2].reason = Some(REASON_REMOVE_FROM_CRL)),
+                   Err(CrlError::RemoveFromCrlReason));
+        // Any other reason code may be used.
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).revoked[2].reason = Some(10)), Ok(()));
+
+        assert_eq!(changed(CRL_DELTA, |c| c.info.base_crl_number = None),
+                   Err(CrlError::RemovedInFullCrl));
+    }
+
+    #[test]
+    fn validate_checks_serial_numbers() {
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).revoked[0].serial = vec![0x01; 21]),
+                   Err(CrlError::SerialNumberTooLong));
+        // 21 bytes that encode a 20-byte value are not too long, but then
+        // serialNumberLength is 20.
+        let padded: Vec<u8> = [vec![0x00], vec![0x01; 20]].concat();
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).revoked[0].serial = padded.clone()),
+                   Err(CrlError::SerialNumberLength));
+        assert_eq!(changed(CRL_REVOKED, |c| {
+            first(c).revoked[0].serial = padded.clone();
+            control(c).serial_number_length = 20;
+        }), Ok(()));
+
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).serial_number_length = 17),
+                   Err(CrlError::SerialNumberLength));
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).serial_number_length = 15),
+                   Err(CrlError::SerialNumberLength));
+
+        // Twice in revokedCerts, also when written with a leading zero byte,
+        // and once in each list.
+        assert_eq!(changed(CRL_REVOKED, |c| first(c).revoked[1].serial = serial16(0x1122)),
+                   Err(CrlError::DuplicateSerialNumber));
+        assert_eq!(changed(CRL_REVOKED, |c| {
+            first(c).revoked[1].serial = [vec![0x00], serial16(0x1122)].concat()
+        }), Err(CrlError::DuplicateSerialNumber));
+        assert_eq!(changed(CRL_DELTA, |c| first(c).removed[0].serial = serial16(0x3412)),
+                   Err(CrlError::DuplicateSerialNumber));
+    }
+
+    #[test]
+    fn validate_checks_dates() {
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).date_length = 4), Err(CrlError::DateLength));
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).date_length = 2), Err(CrlError::DateLength));
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).date_length = 9), Err(CrlError::DateLength));
+        // An earlier baseDate is permitted while dateLength still is the smallest.
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).base_date -= 1), Ok(()));
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).base_date += 1),
+                   Err(CrlError::DateBeforeBaseDate));
+        assert_eq!(changed(CRL_DELTA, |c| first(c).removed[0].removal_date = 0),
+                   Err(CrlError::DateBeforeBaseDate));
+
+        assert_eq!(changed(CRL_REVOKED, |c| control(c).date_length = 0),
+                   Err(CrlError::BaseDateWithoutDates));
+        assert_eq!(changed(CRL_REVOKED, |c| {
+            control(c).date_length = 0;
+            control(c).base_date = 0;
+        }), Ok(()));
+    }
+
+    #[test]
+    fn invalid_crl_is_not_signed() {
+        let mut crl = decode(CRL_REVOKED);
+        crl.signature_value.clear();
+        control(&mut crl).serial_number_length = 20;
+        assert!(matches!(crl.sign(CA_PRIV_PEM),
+                         Err(crate::sign::SignError::Invalid(CrlError::SerialNumberLength))));
+        assert!(crl.signature_value.is_empty());
+
+        // With the right length it signs, and gives the example's signature.
+        control(&mut crl).serial_number_length = 16;
+        crl.sign(CA_PRIV_PEM).unwrap();
+        assert_eq!(hex::encode(crl.encode()), CRL_REVOKED);
     }
 }

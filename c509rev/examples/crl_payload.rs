@@ -1,11 +1,16 @@
 //! Emit a real, signed C509 CRL of R revoked entries as hex — the on-wire
 //! payload for the LRev multi-hop delivery experiment (E10).
 //!
-//! Profile matches PLAN-revocation.md §0: ECDSA-secp256r1 + SHA-256, 2-byte
-//! serials, 8-byte AKID (the RFC 7925-style constrained profile, comparable with
-//! the 2022 TinyOCSP/CCRL setup). Entries are sorted ascending and carry a reason
-//! byte, so the encoding is the binary-searchable fixed-width form the on-device
-//! `c509_crl_is_revoked()` consumes.
+//! Profile: ECDSA-secp256r1 + SHA-256 and an 8-byte AKID (the RFC 7925-style
+//! constrained profile, comparable with the 2022 TinyOCSP/CCRL setup). Entries
+//! are sorted ascending and carry a reason byte, so the encoding is the
+//! binary-searchable fixed-width form the on-device `c509_crl_is_revoked()`
+//! consumes.
+//!
+//! The serial number and date lengths are the smallest that fit the entries, as
+//! `revokedCertsControl` requires. A serial number takes 1 byte up to R = 255
+//! and 2 bytes above; a date offset takes 1 byte for R = 1, 2 bytes up to
+//! R = 19, 3 bytes up to R = 4661 and 4 bytes above.
 //!
 //! Deterministic: serials are 1..=R, dates are fixed offsets, and p256's signer is
 //! RFC6979 deterministic — so a given R always yields byte-identical output.
@@ -36,9 +41,9 @@ fn main() {
         .parse()
         .expect("R must be a non-negative integer");
 
-    // Serials 1..=R, 2 bytes each; revocation dates walk forward 1 h per entry
-    // from base_date so the date field genuinely varies (worst case for any
-    // hypothetical compression, and realistic).
+    // Serials 1..=R; revocation dates walk forward 1 h per entry so the date
+    // field genuinely varies (worst case for any hypothetical compression, and
+    // realistic).
     let revoked: Vec<RevokedCert> = (1..=r)
         .map(|i| RevokedCert {
             serial: (i as u16).to_be_bytes().to_vec(),
@@ -49,12 +54,9 @@ fn main() {
 
     let per_issuer = PerIssuerRevokedCerts {
         issuer: None, // the CRL's own authoritySubject
-        control: Some(RevokedCertsControl {
-            flags: 0x03, // sorted ascending + reason byte present
-            serial_number_length: 2,
-            date_length: 4,
-            base_date: THIS_UPDATE,
-        }),
+        // Sorted ascending + reason byte present; baseDate is the earliest
+        // revocation date.
+        control: RevokedCertsControl::for_entries(&revoked, &[], true),
         extensions: vec![],
         revoked,
         removed: vec![],

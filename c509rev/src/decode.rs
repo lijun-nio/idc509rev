@@ -1,30 +1,42 @@
 //! Decoding (CBOR → structs) for C509 CRL and OCSP, plus shared helpers.
 //!
 //! Decoding uses `serde_cbor::Value` to parse, then maps to the crate's structs.
-//! Because the draft mandates deterministic CBOR and both `serde_cbor` and the
-//! `crate::lcbor` encoder emit canonical/minimal encodings, a decode→re-encode
-//! round-trip reproduces the original bytes — the validation used in the tests.
-//!
-//! v1 implements CRL decode; OCSP decode follows the same pattern.
+//! The draft mandates deterministic CBOR, and both `serde_cbor` and the
+//! `crate::lcbor` encoder emit canonical/minimal encodings, so a decode→re-encode
+//! round-trip reproduces the original bytes. The `decode` functions require
+//! it: input that does not encode back to itself is rejected.
 //!
 //! SECURITY: the length fields that size fixed-width entries
 //! (`serialNumberLength`, `dateLength`) ARE range-checked on decode (see
-//! `decode_control`), and `baseDate + offset` uses `checked_add`, so malformed
-//! input yields `DecodeError::Malformed` rather than a panic. The lengths of
-//! the OCSP `nonce` (16..=128 bytes), of every `HashedId` (8..=64 bytes) and of
-//! every `serialNumber` (1..=20 bytes) are enforced as well. NOTE (conformance,
-//! TODO): the remaining draft CDDL value ranges — `crlType`/`ocsp*Type`
-//! (`uint15`), `crlNumber`/`baseCrlNumber` (`uint63 .ge 1`), `nextUpdate`/
-//! `baseDate` (`uint63`), `revocationReason` (`uint8`) — are parsed but not yet
-//! range-enforced. These are stored, not used to size memory, so this is a
-//! spec-conformance gap, not a memory-safety issue. See README
-//! "Security considerations & known limitations".
+//! `decode_control`), and all time arithmetic is checked, so malformed input
+//! yields `DecodeError::Malformed` rather than a panic. The lengths of the OCSP
+//! `nonce` (16..=128 bytes), of every `HashedId` (8..=64 bytes) and of every
+//! `serialNumber` (1..=20 bytes, no leading zero byte) are enforced as well.
+//!
+//! The decoder also applies the rules a receiver MUST reject on: a signature
+//! algorithm that does not produce a signature, an extension repeated within
+//! one extensions field, an issuer repeated in a CRL, a serial number repeated
+//! for one issuer, entries that are not in ascending order although the CRL
+//! says they are, and entry lists without a `revokedCertsControl`. What a
+//! sender MUST NOT produce but a receiver is not told to reject (reserved
+//! flags, lengths that are not the smallest, a `baseDate` without dates, and
+//! so on) decodes; `C509CertificateList::validate` reports it.
+//!
+//! NOTE (conformance, TODO): the remaining draft CDDL value ranges —
+//! `crlType`/`ocsp*Type` (`uint15`), `crlNumber`/`baseCrlNumber`
+//! (`uint63 .ge 1`), `nextUpdate`/`baseDate` (`uint63`), `revocationReason`
+//! (`uint8`) — are parsed but not yet range-enforced. These are stored, not
+//! used to size memory, so this is a spec-conformance gap, not a memory-safety
+//! issue. See README "Input validation".
+
+use std::collections::HashSet;
 
 use serde_cbor::Value;
 
 use crate::certhash::SERIAL_NUMBER_MAX;
 use crate::common::{
-    cert_type, CertChainVariant, Extension, Name, NameVariant, NONCE_MAX, NONCE_MIN,
+    cert_type, duplicate_extension, CertChainVariant, Extension, Name, NameVariant, NONCE_MAX,
+    NONCE_MIN,
 };
 use crate::crl::{
     C509CertificateList, CrlInfo, PerIssuerRevokedCerts, RemovedCert, RevokedCert,
@@ -38,6 +50,7 @@ use crate::ocsp_req::{
 use crate::ocsp_resp::{
     C509OcspResponse, CertStatus, PerIssuerOCSPResponse, SingleCertResponse,
 };
+use crate::registry;
 
 /// Decoding error.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,9 +93,19 @@ fn as_u64(v: &Value, ctx: &'static str) -> Result<u64, DecodeError> {
 
 fn as_i64(v: &Value, ctx: &'static str) -> Result<i64, DecodeError> {
     match v {
-        Value::Integer(i) => Ok(*i as i64),
+        Value::Integer(i) => i64::try_from(*i).map_err(|_| DecodeError::Malformed(ctx)),
         _ => Err(DecodeError::Malformed(ctx)),
     }
+}
+
+/// Decode a `signatureAlgorithm`: an integer that identifies an algorithm
+/// producing a signature.
+fn signature_algorithm(v: &Value) -> Result<i64, DecodeError> {
+    let id = as_i64(v, "signatureAlgorithm")?;
+    if !registry::is_signature_algorithm(id) {
+        return Err(DecodeError::Malformed("signatureAlgorithm is not a signature algorithm"));
+    }
+    Ok(id)
 }
 
 fn as_bytes(v: &Value, ctx: &'static str) -> Result<Vec<u8>, DecodeError> {
@@ -120,11 +143,15 @@ fn hashed_id(v: &Value, ctx: &'static str) -> Result<Vec<u8>, DecodeError> {
     Ok(id)
 }
 
-/// Decode a `SerialNumber`: a byte string of 1 to 20 bytes.
+/// Decode a `SerialNumber`: a byte string of 1 to 20 bytes without a leading
+/// zero byte.
 fn serial_number(v: &Value) -> Result<Vec<u8>, DecodeError> {
     let serial = as_bytes(v, "serialNumber")?;
     if serial.is_empty() || serial.len() > SERIAL_NUMBER_MAX {
         return Err(DecodeError::Malformed("serialNumber length out of range (1..=20)"));
+    }
+    if serial[0] == 0 {
+        return Err(DecodeError::Malformed("serialNumber has a leading zero byte"));
     }
     Ok(serial)
 }
@@ -155,12 +182,25 @@ fn decode_name_variant(v: &Value) -> Result<NameVariant, DecodeError> {
     }
 }
 
+/// The draft's CBOR is deterministically encoded, so the encoding of a decoded
+/// object is the input it was decoded from; anything else is rejected. With
+/// that, a signature verified over the encoding of the decoded fields is a
+/// signature over the bytes as received.
+fn deterministic(encoded: &[u8], bytes: &[u8]) -> Result<(), DecodeError> {
+    if encoded == bytes {
+        Ok(())
+    } else {
+        Err(DecodeError::Malformed("not deterministically encoded"))
+    }
+}
+
 /// Re-serialise a CBOR `Value` to its canonical bytes (for extension values).
 fn value_bytes(v: &Value) -> Result<Vec<u8>, DecodeError> {
     serde_cbor::to_vec(v).map_err(|e| DecodeError::Cbor(e.to_string()))
 }
 
-/// Decode an extensions array of flattened `(id, value)` pairs.
+/// Decode an extensions array of flattened `(id, value)` pairs. An extension
+/// (the absolute value of its id) appears at most once.
 fn decode_extensions(v: &Value) -> Result<Vec<Extension>, DecodeError> {
     let a = as_array(v, "extensions")?;
     if a.len() % 2 != 0 {
@@ -172,6 +212,9 @@ fn decode_extensions(v: &Value) -> Result<Vec<Extension>, DecodeError> {
             id: as_i64(&pair[0], "extension id")?,
             value: value_bytes(&pair[1])?,
         });
+    }
+    if duplicate_extension(&out).is_some() {
+        return Err(DecodeError::Malformed("extension appears more than once"));
     }
     Ok(out)
 }
@@ -190,10 +233,13 @@ fn decode_revoked(
     body: &[u8],
     c: &RevokedCertsControl,
 ) -> Result<Vec<RevokedCert>, DecodeError> {
-    let with_reason = c.flags & 0x02 != 0;
+    let with_reason = c.flags & RevokedCertsControl::FLAG_REASON != 0;
     // stride <= 20 + 8 + 1 = 29 (decode_control bounds serial/date lengths), so
     // this sum cannot overflow and every sub-slice below stays within `e`.
     let stride = c.serial_number_length + c.date_length + usize::from(with_reason);
+    if body.is_empty() {
+        return Err(DecodeError::Malformed("revokedCerts is empty, not null"));
+    }
     if stride == 0 || body.len() % stride != 0 {
         return Err(DecodeError::Malformed("revokedCerts not a multiple of entry width"));
     }
@@ -204,14 +250,22 @@ fn decode_revoked(
         let offset = be_to_u64(&e[p..p + c.date_length]);
         p += c.date_length;
         let reason = if with_reason { Some(e[p]) } else { None };
-        // SECURITY: baseDate + offset are attacker-controlled u64s; a checked add
-        // turns a degenerate overflowing offset into Malformed instead of a
-        // debug-build overflow panic / release-build wraparound.
-        let revocation_date = c.base_date.checked_add(offset)
+        let revocation_date = entry_date(c, offset)
             .ok_or(DecodeError::Malformed("revocationDate offset overflows baseDate"))?;
         out.push(RevokedCert { serial, revocation_date, reason });
     }
     Ok(out)
+}
+
+/// The absolute date of an entry with the given offset from `baseDate`, or
+/// `None` on overflow. Without dates (`dateLength` 0) `baseDate` is ignored and
+/// the date is 0.
+///
+/// SECURITY: baseDate + offset are attacker-controlled u64s; a checked add
+/// turns a degenerate overflowing offset into Malformed instead of a
+/// debug-build overflow panic / release-build wraparound.
+fn entry_date(c: &RevokedCertsControl, offset: u64) -> Option<u64> {
+    if c.date_length == 0 { Some(0) } else { c.base_date.checked_add(offset) }
 }
 
 fn decode_removed(
@@ -220,6 +274,9 @@ fn decode_removed(
 ) -> Result<Vec<RemovedCert>, DecodeError> {
     // Removed entries never carry a reason byte.
     let stride = c.serial_number_length + c.date_length;
+    if body.is_empty() {
+        return Err(DecodeError::Malformed("removedFromCRLCerts is empty, not null"));
+    }
     if stride == 0 || body.len() % stride != 0 {
         return Err(DecodeError::Malformed("removedFromCRLCerts not a multiple of entry width"));
     }
@@ -227,12 +284,35 @@ fn decode_removed(
     for e in body.chunks(stride) {
         let serial = e[..c.serial_number_length].to_vec();
         let offset = be_to_u64(&e[c.serial_number_length..]);
-        // SECURITY: checked add (see decode_revoked) — attacker-controlled offset.
-        let removal_date = c.base_date.checked_add(offset)
+        let removal_date = entry_date(c, offset)
             .ok_or(DecodeError::Malformed("removalDate offset overflows baseDate"))?;
         out.push(RemovedCert { serial, removal_date });
     }
     Ok(out)
+}
+
+/// Check the serial numbers of one issuer's entries: each list is in strictly
+/// ascending order when the control says so, and no serial number appears
+/// twice, in one list or across both.
+fn check_serials(
+    revoked: &[RevokedCert],
+    removed: &[RemovedCert],
+    c: &RevokedCertsControl,
+) -> Result<(), DecodeError> {
+    let revoked: Vec<&[u8]> = revoked.iter().map(|e| e.serial.as_slice()).collect();
+    let removed: Vec<&[u8]> = removed.iter().map(|e| e.serial.as_slice()).collect();
+    if c.flags & RevokedCertsControl::FLAG_SORTED != 0 {
+        // Equal-length big-endian values order like the integers they encode.
+        if [&revoked, &removed].iter().any(|list| list.windows(2).any(|w| w[0] >= w[1])) {
+            return Err(DecodeError::Malformed(
+                "entries not in strictly ascending order of serial number"));
+        }
+    }
+    let mut seen = HashSet::new();
+    if !revoked.iter().chain(&removed).all(|s| seen.insert(*s)) {
+        return Err(DecodeError::Malformed("serial number appears more than once"));
+    }
+    Ok(())
 }
 
 fn decode_control(v: &Value) -> Result<RevokedCertsControl, DecodeError> {
@@ -272,7 +352,13 @@ fn decode_per_issuer(
     let control = if is_null(&group[1]) { None } else { Some(decode_control(&group[1])?) };
     let extensions = decode_extensions(&group[2])?;
     let (revoked, removed) = match &control {
-        None => (vec![], vec![]),
+        None => {
+            // The entries cannot be interpreted without the control.
+            if !is_null(&group[3]) || !is_null(&group[4]) {
+                return Err(DecodeError::Malformed("entries without revokedCertsControl"));
+            }
+            (vec![], vec![])
+        }
         Some(c) => {
             let revoked = match opt_bytes(&group[3], "revokedCerts")? {
                 Some(b) => decode_revoked(&b, c)?,
@@ -282,6 +368,7 @@ fn decode_per_issuer(
                 Some(b) => decode_removed(&b, c)?,
                 None => vec![],
             };
+            check_serials(&revoked, &removed, c)?;
             (revoked, removed)
         }
     };
@@ -291,6 +378,12 @@ fn decode_per_issuer(
 impl C509CertificateList {
     /// Decode a `C509CertificateList` from its CBOR bytes.
     pub fn decode(bytes: &[u8]) -> Result<C509CertificateList, DecodeError> {
+        let crl = Self::decode_fields(bytes)?;
+        deterministic(&crl.encode(), bytes)?;
+        Ok(crl)
+    }
+
+    fn decode_fields(bytes: &[u8]) -> Result<C509CertificateList, DecodeError> {
         let v: Value = serde_cbor::from_slice(bytes)
             .map_err(|e| DecodeError::Cbor(e.to_string()))?;
         let a = as_array(&v, "C509CertificateList top-level")?;
@@ -300,14 +393,19 @@ impl C509CertificateList {
         // nextUpdate is a forward delta from thisUpdate (§5.3.6); reconstruct the
         // absolute time the struct holds.
         let this_update = as_u64(&a[5], "thisUpdate")?;
+        let next_update = match opt_u64(&a[6], "nextUpdate")? {
+            Some(d) => Some(this_update.checked_add(d)
+                .ok_or(DecodeError::Malformed("nextUpdate overflows thisUpdate"))?),
+            None => None,
+        };
         let info = CrlInfo {
             crl_type: as_u64(&a[0], "crlType")?,
-            signature_algorithm: as_i64(&a[1], "signatureAlgorithm")?,
+            signature_algorithm: signature_algorithm(&a[1])?,
             authority_subject: decode_name_variant(&a[2])?,
             authority_key_identifier: as_bytes(&a[3], "authorityKeyIdentifier")?,
             crl_number: as_u64(&a[4], "crlNumber")?,
             this_update,
-            next_update: opt_u64(&a[6], "nextUpdate")?.map(|d| this_update + d),
+            next_update,
             base_crl_number: opt_u64(&a[7], "baseCrlNumber")?,
             crl_extensions: decode_extensions(&a[8])?,
         };
@@ -315,12 +413,21 @@ impl C509CertificateList {
             None
         } else {
             let list = as_array(&a[9], "revokedCertsList")?;
+            if list.is_empty() {
+                return Err(DecodeError::Malformed("revokedCertsList is empty, not null"));
+            }
             if list.len() % 5 != 0 {
                 return Err(DecodeError::Malformed("revokedCertsList not a multiple of 5"));
             }
-            let mut pers = Vec::new();
+            let mut pers: Vec<PerIssuerRevokedCerts> = Vec::new();
             for g in list.chunks(5) {
-                pers.push(decode_per_issuer(g)?);
+                let per = decode_per_issuer(g)?;
+                // An issuer of `null` is the CRL's own authoritySubject.
+                let issuer = per.issuer.as_ref().unwrap_or(&info.authority_subject);
+                if pers.iter().any(|p| p.issuer.as_ref().unwrap_or(&info.authority_subject) == issuer) {
+                    return Err(DecodeError::Malformed("issuer appears more than once"));
+                }
+                pers.push(per);
             }
             Some(pers)
         };
@@ -379,6 +486,12 @@ fn decode_req_requests(v: &Value) -> Result<Vec<PerIssuerOCSPRequest>, DecodeErr
 impl C509OcspRequest {
     /// Decode a `C509OCSPRequest` from its CBOR bytes.
     pub fn decode(bytes: &[u8]) -> Result<C509OcspRequest, DecodeError> {
+        let request = Self::decode_fields(bytes)?;
+        deterministic(&request.encode(), bytes)?;
+        Ok(request)
+    }
+
+    fn decode_fields(bytes: &[u8]) -> Result<C509OcspRequest, DecodeError> {
         let v: Value = serde_cbor::from_slice(bytes)
             .map_err(|e| DecodeError::Cbor(e.to_string()))?;
         let a = as_array(&v, "C509OCSPRequest top-level")?;
@@ -395,7 +508,7 @@ impl C509OcspRequest {
                 let signature = match (is_null(&a[1]), a.len()) {
                     (true, 6) => None,
                     (false, 9) => Some(RequestSignature {
-                        signature_algorithm: as_i64(&a[1], "signatureAlgorithm")?,
+                        signature_algorithm: signature_algorithm(&a[1])?,
                         requestor_cert_hash: hashed_id(&a[6], "requestorCertHash")?,
                         requestor_certs: opt_certs(&a[7])?,
                         signature_value: as_bytes(&a[8], "signatureValue")?,
@@ -451,7 +564,9 @@ fn decode_this_update_back(v: &Value) -> Result<u64, DecodeError> {
     if i > 0 {
         return Err(DecodeError::Malformed("thisUpdate must be <= 0"));
     }
-    Ok((-i) as u64)
+    // i64::MIN has no positive counterpart for the encoder to negate.
+    let back = i.checked_neg().ok_or(DecodeError::Malformed("thisUpdate out of range"))?;
+    Ok(back as u64)
 }
 
 fn decode_resp_responses(v: &Value) -> Result<Vec<PerIssuerOCSPResponse>, DecodeError> {
@@ -487,6 +602,12 @@ fn decode_resp_responses(v: &Value) -> Result<Vec<PerIssuerOCSPResponse>, Decode
 impl C509OcspResponse {
     /// Decode a `C509OCSPResponse` from its CBOR bytes.
     pub fn decode(bytes: &[u8]) -> Result<C509OcspResponse, DecodeError> {
+        let response = Self::decode_fields(bytes)?;
+        deterministic(&response.encode(), bytes)?;
+        Ok(response)
+    }
+
+    fn decode_fields(bytes: &[u8]) -> Result<C509OcspResponse, DecodeError> {
         let v: Value = serde_cbor::from_slice(bytes)
             .map_err(|e| DecodeError::Cbor(e.to_string()))?;
         let a = as_array(&v, "C509OCSPResponse top-level")?;
@@ -507,7 +628,7 @@ impl C509OcspResponse {
                     return Err(DecodeError::Malformed("Basic response must be array[10]"));
                 }
                 Ok(C509OcspResponse::Basic {
-                    signature_algorithm: as_i64(&a[1], "signatureAlgorithm")?,
+                    signature_algorithm: signature_algorithm(&a[1])?,
                     hash_algorithm: as_i64(&a[2], "hashAlgorithm")?,
                     nonce: opt_nonce(&a[3])?,
                     responder_cert_hash: hashed_id(&a[4], "responderCertHash")?,
@@ -523,7 +644,7 @@ impl C509OcspResponse {
                     return Err(DecodeError::Malformed("Simple response must be array[14]"));
                 }
                 Ok(C509OcspResponse::Simple {
-                    signature_algorithm: as_i64(&a[1], "signatureAlgorithm")?,
+                    signature_algorithm: signature_algorithm(&a[1])?,
                     hash_algorithm: as_i64(&a[2], "hashAlgorithm")?,
                     nonce: opt_nonce(&a[3])?,
                     responder_cert_hash: hashed_id(&a[4], "responderCertHash")?,
@@ -649,7 +770,7 @@ e78d2caedf368cdf53c39005d492450e1056211860230107542da3a403f7d2f4e0b3d8031a73ba8a
     // --- security hardening regression tests (decode-bounds) --------------
     // These inputs would panic (index-out-of-bounds / arithmetic overflow)
     // before the decode_control bounds + checked date arithmetic were added.
-    fn ctrl_value(flags: i128, snl: i128, dl: i128, base: i128) -> serde_cbor::Value {
+    pub(super) fn ctrl_value(flags: i128, snl: i128, dl: i128, base: i128) -> serde_cbor::Value {
         use serde_cbor::Value::{Array, Integer};
         Array(vec![Integer(flags), Integer(snl), Integer(dl), Integer(base)])
     }
@@ -795,78 +916,255 @@ e78d2caedf368cdf53c39005d492450e1056211860230107542da3a403f7d2f4e0b3d8031a73ba8a
 }
 
 #[cfg(test)]
-mod example_chains {
-    //! The certificates carried in the draft's examples are the ones the
-    //! certificate hashes identify: the first certificate of `requestorCerts` /
-    //! `responderCerts` hashes to `requestorCertHash` / `responderCertHash`,
-    //! and in the chain examples the second one is the CA certificate.
-    use super::tests::{
-        BASIC_RESP_WITH_CERT, BASIC_RESP_WITH_CHAIN, SIGNED_REQ_WITH_CERT, SIGNED_REQ_WITH_CHAIN,
-    };
-    use crate::certhash::cert_hash_matches;
-    use crate::common::CertChainVariant;
-    use crate::hashalg::SHA_256;
+mod rejections {
+    //! Input a receiver rejects although it has the right shape, and input a
+    //! sender must not produce that a receiver nevertheless accepts. Each case
+    //! is one of the draft's examples with a field replaced.
+    use super::tests::{BASIC_RESP_WITH_CERT, SIGNED_REQ_WITH_CERT};
+    use super::DecodeError::{self, Malformed};
+    use crate::crl::tests::{CRL_DELTA, CRL_INDIRECT, CRL_NO_REVOKED, CRL_REVOKED};
+    use crate::crl::{C509CertificateList, CrlError};
+    use crate::ocsp_req::tests::{SIGNED_REQ_NO_CERT, SIMPLE_REQ};
     use crate::ocsp_req::C509OcspRequest;
+    use crate::ocsp_resp::tests::{BASIC_RESP, SIMPLE_RESP};
     use crate::ocsp_resp::C509OcspResponse;
     use serde_cbor::Value;
 
-    /// `issuerCertHash` of the examples: the CA certificate.
-    const CA_CERT_HASH: &str = "a01c73a5f3b063344257d02693059ded";
+    /// `example` with the first occurrence of the item `old` replaced by `new`.
+    fn edit(example: &str, old: &str, new: &str) -> Vec<u8> {
+        let at = example.find(old).expect("the example contains the item");
+        assert_eq!(at % 2, 0, "the item starts on a byte boundary");
+        hex::decode(example.replacen(old, new, 1)).unwrap()
+    }
 
-    /// The certificates of a `COSE_C509`: one `bytes .cbor C509Certificate`, or
-    /// an array of two or more.
-    fn certificates(chain: &CertChainVariant) -> Vec<Vec<u8>> {
-        let item = match chain {
-            CertChainVariant::C509(item) => item,
-            other => panic!("not a C509 chain: {:?}", other),
+    fn crl(bytes: &[u8]) -> Result<C509CertificateList, DecodeError> {
+        C509CertificateList::decode(bytes)
+    }
+
+    /// Decodes, and encodes to the same bytes.
+    fn accepted(bytes: &[u8]) -> C509CertificateList {
+        let crl = crl(bytes).unwrap();
+        assert_eq!(crl.encode(), bytes);
+        crl
+    }
+
+    // Fields of the "revoked" CRL example.
+    const CONTROL: &str = "840310031a67748872";
+    const PER_ISSUER_EXTENSIONS: &str = "8218801a67748580";
+    const SERIAL_1122: &str = "11221122112211221122112211221122";
+    const SERIAL_1234: &str = "12341234123412341234123412341234";
+
+    #[test]
+    fn examples_satisfy_the_sender_rules() {
+        for example in [CRL_NO_REVOKED, CRL_REVOKED, CRL_DELTA, CRL_INDIRECT] {
+            assert_eq!(accepted(&hex::decode(example).unwrap()).validate(), Ok(()));
+        }
+    }
+
+    #[test]
+    fn signature_algorithm_must_produce_a_signature() {
+        const NOT_A_SIGNATURE: DecodeError =
+            Malformed("signatureAlgorithm is not a signature algorithm");
+        // signatureAlgorithm is the second element of each of these arrays,
+        // after a one-byte type: the third byte.
+        let with_alg = |example: &str, alg: u8| {
+            let mut bytes = hex::decode(example).unwrap();
+            assert_eq!(bytes[2], 0x0c);
+            bytes[2] = alg;
+            bytes
         };
-        match serde_cbor::from_slice::<Value>(item).unwrap() {
-            Value::Bytes(cert) => vec![cert],
-            Value::Array(items) => items
-                .into_iter()
-                .map(|v| match v {
-                    Value::Bytes(cert) => cert,
-                    other => panic!("not a certificate: {:?}", other),
-                })
-                .collect(),
-            other => panic!("not a COSE_C509: {:?}", other),
+        // id-alg-unsigned and the three proof-of-possession algorithms.
+        for alg in [5, 14, 15, 16] {
+            assert_eq!(crl(&with_alg(CRL_NO_REVOKED, alg)).err(), Some(NOT_A_SIGNATURE));
+            for example in [SIGNED_REQ_NO_CERT, SIGNED_REQ_WITH_CERT] {
+                assert_eq!(C509OcspRequest::decode(&with_alg(example, alg)).err(),
+                           Some(NOT_A_SIGNATURE));
+            }
+            for example in [BASIC_RESP, BASIC_RESP_WITH_CERT, SIMPLE_RESP] {
+                assert_eq!(C509OcspResponse::decode(&with_alg(example, alg)).err(),
+                           Some(NOT_A_SIGNATURE));
+            }
         }
-    }
-
-    fn check(certs: &[Vec<u8>], signer_hash: &[u8], expected_len: usize) {
-        assert_eq!(certs.len(), expected_len);
-        // A C509 certificate is a CBOR array of 11 elements.
-        assert!(certs.iter().all(|c| c.first() == Some(&0x8b)));
-        assert_eq!(cert_hash_matches(SHA_256, &certs[0], signer_hash), Ok(true));
-        if let Some(issuer) = certs.get(1) {
-            let ca = hex::decode(CA_CERT_HASH).unwrap();
-            assert_eq!(cert_hash_matches(SHA_256, issuer, &ca), Ok(true));
-        }
+        // Another signature algorithm decodes, whether or not it is implemented.
+        assert!(crl(&with_alg(CRL_NO_REVOKED, 0)).is_ok());
+        assert!(crl(&with_alg(CRL_NO_REVOKED, 13)).is_ok());
     }
 
     #[test]
-    fn requestor_certificates_match_requestor_cert_hash() {
-        for (example, len) in [(SIGNED_REQ_WITH_CERT, 1), (SIGNED_REQ_WITH_CHAIN, 2)] {
-            match C509OcspRequest::decode(&hex::decode(example).unwrap()).unwrap() {
-                C509OcspRequest::Basic { signature: Some(s), .. } => {
-                    assert_eq!(hex::encode(&s.requestor_cert_hash),
-                               "44f0528b56f35ad998049b306ff9a8b0");
-                    check(&certificates(&s.requestor_certs.unwrap()), &s.requestor_cert_hash, len);
-                }
-                other => panic!("not a signed basic request: {:?}", other),
-            }
-        }
+    fn extension_appears_once_per_extensions_field() {
+        let twice = Malformed("extension appears more than once");
+        // ExpiredCertsOnCRL (128) twice, and once more as critical (-128).
+        let same = edit(CRL_REVOKED, PER_ISSUER_EXTENSIONS, "8418801a6774858018801a67748580");
+        let critical = edit(CRL_REVOKED, PER_ISSUER_EXTENSIONS, "8418801a67748580387f1a67748580");
+        assert_eq!(crl(&same).err(), Some(twice.clone()));
+        assert_eq!(crl(&critical).err(), Some(twice.clone()));
+        // Two different extensions.
+        accepted(&edit(CRL_REVOKED, PER_ISSUER_EXTENSIONS, "8418801a6774858018811a67748580"));
+
+        // The same rule in an OCSP request: `extensions` of the simple request.
+        let serial = "5012341234123412341234123412341234";
+        let req = edit(SIMPLE_REQ, &format!("{serial}80"), &format!("{serial}8401f62000"));
+        assert_eq!(C509OcspRequest::decode(&req).err(), Some(twice));
     }
 
     #[test]
-    fn responder_certificates_match_responder_cert_hash() {
-        for (example, len) in [(BASIC_RESP_WITH_CERT, 1), (BASIC_RESP_WITH_CHAIN, 2)] {
-            match C509OcspResponse::decode(&hex::decode(example).unwrap()).unwrap() {
-                C509OcspResponse::Basic { responder_cert_hash, responder_certs, .. } => {
-                    check(&certificates(&responder_certs.unwrap()), &responder_cert_hash, len);
-                }
-                other => panic!("not a basic response: {:?}", other),
-            }
+    fn entries_need_a_control() {
+        let no_control = edit(CRL_REVOKED, CONTROL, "f6");
+        assert_eq!(crl(&no_control).err(), Some(Malformed("entries without revokedCertsControl")));
+    }
+
+    #[test]
+    fn empty_lists_are_null() {
+        // revokedCertsList = [] in place of null.
+        let empty_list = edit(CRL_NO_REVOKED, "f680f65840", "f680805840");
+        assert_eq!(crl(&empty_list).err(), Some(Malformed("revokedCertsList is empty, not null")));
+
+        let c = super::decode_control(&super::tests::ctrl_value(3, 16, 3, 0)).unwrap();
+        assert_eq!(super::decode_revoked(&[], &c).err(),
+                   Some(Malformed("revokedCerts is empty, not null")));
+        assert_eq!(super::decode_removed(&[], &c).err(),
+                   Some(Malformed("removedFromCRLCerts is empty, not null")));
+    }
+
+    #[test]
+    fn reserved_flags_are_ignored() {
+        let reserved = accepted(&edit(CRL_REVOKED, CONTROL, "840710031a67748872"));
+        assert_eq!(reserved.revoked_certs_list.as_ref().unwrap()[0].revoked.len(), 6);
+        // A sender must not set them.
+        assert_eq!(reserved.validate(), Err(CrlError::ReservedFlags));
+    }
+
+    #[test]
+    fn sorted_entries_must_be_strictly_ascending() {
+        let not_ascending = Malformed("entries not in strictly ascending order of serial number");
+        let unsorted = "840210031a67748872";
+        // The first serial number becomes larger than the second.
+        let swapped = hex::encode(edit(CRL_REVOKED, SERIAL_1122, "13001300130013001300130013001300"));
+        assert_eq!(crl(&hex::decode(&swapped).unwrap()).err(), Some(not_ascending.clone()));
+        // Without the sorted flag any order is accepted, and kept.
+        accepted(&edit(&swapped, CONTROL, unsorted));
+
+        // The removed list of the delta CRL example is checked as well.
+        let removed = edit(CRL_DELTA, "55665566556655665566556655665566", SERIAL_1122);
+        assert_eq!(crl(&removed).err(), Some(not_ascending.clone()));
+
+        // Equal neighbours are not strictly ascending.
+        let equal = edit(CRL_REVOKED, SERIAL_1234, SERIAL_1122);
+        assert_eq!(crl(&equal).err(), Some(not_ascending));
+    }
+
+    #[test]
+    fn serial_number_appears_once_per_issuer() {
+        let twice = Malformed("serial number appears more than once");
+        // Twice in revokedCerts, which does not claim to be sorted.
+        let unsorted = hex::encode(edit(CRL_REVOKED, CONTROL, "840210031a67748872"));
+        assert_eq!(crl(&edit(&unsorted, SERIAL_1234, SERIAL_1122)).err(), Some(twice.clone()));
+
+        // In revokedCerts and in removedFromCRLCerts; both remain sorted.
+        let both = edit(CRL_DELTA, "33443344334433443344334433443344",
+                        "34123412341234123412341234123412");
+        assert_eq!(crl(&both).err(), Some(twice));
+    }
+
+    #[test]
+    fn issuer_appears_once() {
+        let twice = Malformed("issuer appears more than once");
+        let ca = "82046f746573742063726c6f6373702d6361";       // [4, "test crlocsp-ca"]
+        let example_ca = "82046a6578616d706c65204341";          // [4, "example CA"]
+        let crl_signer = "82046a63726c2d7369676e6572";          // [4, "crl-signer"]
+
+        // The second entry names the issuer of the first.
+        assert_eq!(crl(&edit(CRL_INDIRECT, example_ca, ca)).err(), Some(twice.clone()));
+
+        // An issuer of null is authoritySubject: the first entry gets null,
+        // and the second names authoritySubject.
+        let null_first = hex::encode(edit(CRL_INDIRECT, ca, "f6"));
+        accepted(&hex::decode(&null_first).unwrap());
+        // authoritySubject is the first occurrence of its own encoding, so
+        // replace "example CA" instead.
+        assert_eq!(crl(&edit(&null_first, example_ca, crl_signer)).err(), Some(twice));
+
+        // One entry that names authoritySubject where null is required: the
+        // receiver accepts it, a sender must not produce it.
+        let named = accepted(&edit(CRL_INDIRECT, ca, crl_signer));
+        assert_eq!(named.validate(), Err(CrlError::IssuerIsAuthoritySubject));
+    }
+
+    #[test]
+    fn serial_number_has_no_leading_zero() {
+        let leading_zero = Malformed("serialNumber has a leading zero byte");
+        let serial = "5012341234123412341234123412341234";
+        for bad in ["420001", "4100"] {
+            assert_eq!(C509OcspRequest::decode(&edit(SIMPLE_REQ, serial, bad)).err(),
+                       Some(leading_zero.clone()));
+            assert_eq!(C509OcspResponse::decode(&edit(SIMPLE_RESP, serial, bad)).err(),
+                       Some(leading_zero.clone()));
         }
+        // A zero byte elsewhere is part of the value.
+        assert!(C509OcspRequest::decode(&edit(SIMPLE_REQ, serial, "420100")).is_ok());
+    }
+
+    #[test]
+    fn times_do_not_overflow() {
+        // nextUpdate = 2^64 - 1 seconds after thisUpdate.
+        let far = edit(CRL_NO_REVOKED, "1a6775d7001a00093a80", "1a6775d7001bffffffffffffffff");
+        assert_eq!(crl(&far).err(), Some(Malformed("nextUpdate overflows thisUpdate")));
+
+        // Integers outside the 64-bit signed range are not wrapped.
+        assert_eq!(super::as_i64(&Value::Integer(1 << 63), "int"), Err(Malformed("int")));
+        assert_eq!(super::as_i64(&Value::Integer(-(1 << 63) - 1), "int"), Err(Malformed("int")));
+        assert_eq!(super::as_i64(&Value::Integer(i64::MIN as i128), "int"), Ok(i64::MIN));
+
+        // OCSP thisUpdate, the seconds back from producedAt.
+        assert_eq!(super::decode_this_update_back(&Value::Integer(-(i64::MAX as i128))),
+                   Ok(i64::MAX as u64));
+        assert_eq!(super::decode_this_update_back(&Value::Integer(i64::MIN as i128)),
+                   Err(Malformed("thisUpdate out of range")));
+    }
+
+    #[test]
+    fn encoding_must_be_deterministic() {
+        let not_deterministic = Malformed("not deterministically encoded");
+        // crlNumber 1 in two bytes.
+        let long_int = edit(CRL_NO_REVOKED, "1056011a", "105618011a");
+        assert_eq!(crl(&long_int).err(), Some(not_deterministic.clone()));
+        // crlExtensions as an indefinite-length array.
+        let indefinite = edit(CRL_NO_REVOKED, "f680f65840", "f69ffff65840");
+        assert_eq!(crl(&indefinite).err(), Some(not_deterministic.clone()));
+        // The length of the signature in two bytes where one is enough.
+        let long_len = edit(CRL_NO_REVOKED, "f680f65840", "f680f6590040");
+        assert_eq!(crl(&long_len).err(), Some(not_deterministic.clone()));
+
+        // An extension value: the map {1: 0, -1: 0}, and the same with its
+        // keys in the other order.
+        let serial = "5012341234123412341234123412341234";
+        let with_extension = |value: &str| {
+            C509OcspRequest::decode(&edit(SIMPLE_REQ, &format!("{serial}80"),
+                                          &format!("{serial}8218c8{value}")))
+        };
+        assert!(with_extension("a201002000").is_ok());
+        assert_eq!(with_extension("a220000100").err(), Some(not_deterministic.clone()));
+
+        // responseStatus 6 in two bytes.
+        assert_eq!(C509OcspResponse::decode(&[0x82, 0x00, 0x18, 0x06]).err(),
+                   Some(not_deterministic));
+    }
+
+    #[test]
+    fn base_date_is_ignored_without_dates() {
+        use super::tests::ctrl_value;
+        // dateLength 0 with a baseDate, which a sender must set to 0.
+        let c = super::decode_control(&ctrl_value(0, 2, 0, 1000)).unwrap();
+        let revoked = super::decode_revoked(&[0x00, 0x01, 0x00, 0x02], &c).unwrap();
+        assert_eq!(revoked.len(), 2);
+        assert!(revoked.iter().all(|e| e.revocation_date == 0));
+        let removed = super::decode_removed(&[0x00, 0x03], &c).unwrap();
+        assert_eq!(removed[0].removal_date, 0);
+    }
+
+    #[test]
+    fn error_response_with_status_zero_is_an_error_response() {
+        let resp = C509OcspResponse::decode(&[0x82, 0x00, 0x00]).unwrap();
+        assert!(matches!(resp, C509OcspResponse::Error { response_status: 0 }));
     }
 }

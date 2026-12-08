@@ -26,6 +26,8 @@ pub enum SignError {
     UnsupportedAlg(i64),
     /// The PKCS#8 PEM private key did not parse for the selected algorithm.
     BadKey,
+    /// The CRL breaks a rule for its contents and is not signed.
+    Invalid(crate::crl::CrlError),
 }
 
 /// Verification error.
@@ -122,8 +124,10 @@ pub fn ecdsa_sha256_digest(tbs: &[u8]) -> Vec<u8> {
 // --- ergonomic signing/verification on the structures ----------------------
 
 impl crate::crl::C509CertificateList {
-    /// Sign the CRL, setting `signature_value`.
+    /// Sign the CRL, setting `signature_value`. A CRL that fails
+    /// [`validate`](Self::validate) is not signed.
     pub fn sign(&mut self, privkey_pem: &str) -> Result<(), SignError> {
+        self.validate().map_err(SignError::Invalid)?;
         let sig = sign(&self.encode_tbs(), privkey_pem, self.info.signature_algorithm)?;
         self.signature_value = sig;
         Ok(())
