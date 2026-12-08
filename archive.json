@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-03T22:42:25.544297+00:00",
+  "timestamp": "2026-12-08T08:55:59.029170+00:00",
   "repo": "lijun-nio/idc509rev",
   "labels": [
     {
@@ -1222,6 +1222,37 @@
           "body": "@ligefeiBouncycastle Thank you for the detailed comments.\n\nCould you please check whether the changes in PR #40 covers your comments?",
           "createdAt": "2026-11-30T19:26:30Z",
           "updatedAt": "2026-11-30T19:26:30Z"
+        }
+      ]
+    },
+    {
+      "number": 41,
+      "id": "I_kwDOTDu4zs8AAAABlwX9mQ",
+      "title": "Add examples using ECDSA as signature algorithm",
+      "url": "https://github.com/lijun-nio/idc509rev/issues/41",
+      "state": "CLOSED",
+      "author": "rikard-sics",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Feedback from a student implementing this:\n\nHe can only use ECDSA, and it would be good to have test vectors that use also ECDSA.",
+      "createdAt": "2026-12-06T15:18:56Z",
+      "updatedAt": "2026-12-06T17:36:36Z",
+      "closedAt": "2026-12-06T17:36:36Z",
+      "comments": [
+        {
+          "author": "marco-tiloca-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Unlike EdDSA, signatures produced by ECDSA are non-deterministic (the same private key and to-be-signed content result in a different signature at every signing invocation). An alternative procedure for a deterministic use of ECDSA is defined in RFC 6979, which requires a modified signer.\n\nIn practice, ECDSA does not serve well for test vectors including signature operations, which would not be reproducible.\n\nThis is the reason why the traces of EDHOC/LAKE in RFC 9529 consider EdDSA when using the authentication method 0 (signing-signing) in its Section 2, and ECDSA when using the authentication method 3 (static DH-static DH) in its Section 3.",
+          "createdAt": "2026-12-06T17:34:22Z",
+          "updatedAt": "2026-12-06T17:34:22Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Yes, that is true, I didn't recall that. We could still have one but I suppose it doesn't add much. I can relay this to the student.",
+          "createdAt": "2026-12-06T17:36:36Z",
+          "updatedAt": "2026-12-06T17:36:36Z"
         }
       ]
     }
