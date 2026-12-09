@@ -1,0 +1,4 @@
+0: 82             # C509OCSPResponse=array[2]
+1:   00             # [0]. ocspResponseType=C509ErrorOCSPResponse
+                    #      (0)
+2:   06             # [1]. responseStatus=unauthorized (6)

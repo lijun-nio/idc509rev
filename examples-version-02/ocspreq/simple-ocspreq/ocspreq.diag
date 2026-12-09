@@ -1,0 +1,12 @@
+ 0: 86             # C509OCSPRequest=array[6]
+ 1:   02             # [0]. ocspRequestType=C509SimpleOCSPRequest
+                     #      (2)
+ 2:   2F             # [1]. hashAlgorithm=SHA256 (-16)
+ 3:   58 20          # [2]. nonce=byte[32]
+ 5:     1111111111111111111111111111111111111111111111111111111111
+34:     111111
+37:   50             # [3]. issuerCertHash=byte[16]
+38:     0ADD7E90492F2355877BC3DB7FE81D00
+54:   50             # [4]. serialNumber=byte[16]
+55:     12341234123412341234123412341234
+71:   80             # [5]. extensions=array[0]
