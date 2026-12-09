@@ -1079,10 +1079,7 @@ Table of Contents
    issuingDistributionPoint -- restricting a CRL to a distribution
    point, to end-entity or CA certificates, or to a subset of reason
    codes ([RFC5280], Section 5.2.5) -- have no equivalent.  A C509 CRL
-   MUST NOT be used to represent a CRL with such restrictions.  A
-   relying party MUST establish that a C509 CRL covers the certificate
-   being checked; absence of scope information MUST NOT be interpreted
-   as proof that a CRL is applicable.
+   MUST NOT be used to represent a CRL with such restrictions.
 
    The issuerAltName and authorityInfoAccess CRL extensions are not
    supported and MUST NOT be carried in crlExtensions or
@@ -1203,9 +1200,8 @@ Table of Contents
    translating an OCSP revoked status carrying an invalidityDate: use
    the earlier date as revocationTime.  A C509 issuer or OCSP responder
    that knows an invalidity date earlier than the date on which it
-   processed the revocation SHOULD use the invalidity date as the
-   revocation date.  Because the original dates cannot both be retained,
-   this mapping is not reversible.
+   processed the revocation MUST use the invalidity date as the
+   revocation date.
 
 6.3.14.  signatureValue
 
