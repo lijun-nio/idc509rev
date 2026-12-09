@@ -4909,6 +4909,16 @@ Annotated hex
 
 * Restricted TLS OCSP stapling to `C509SimpleOCSPResponse`.
 
+* Increased the maximum length of the OCSP nonce from 32 to 128 bytes, aligned with {{RFC9654}}.
+
+* Specified rules for extensions: only the integer form of `extensionID` is supported, an extension appears at most once in one `IntExtensions` value, an occurrence at a lower level takes precedence over one at a higher level, and a critical extension that cannot be processed causes the whole CRL, OCSP request, or OCSP response to be rejected.  Listed for each X.509 CRL and CRL entry extension whether it is represented by a field, carried as an extension, or not supported, and added the `freshestCRL` CRL extension.
+
+* Specified ordering and uniqueness rules for C509 CRLs: when bit 0 of `flags` is set, both `revokedCerts` and `removedFromCRLCerts` are sorted in strictly ascending order; an issuer appears in at most one `PerIssuerRevokedCerts` entry; a serial number appears at most once in an entry; and `removedFromCRLCerts` is permitted only in delta CRLs.
+
+* Specified that an `invalidityDate` preceding the revocation date is used as the revocation date, since the `invalidityDate` extension is not supported.
+
+* Removed the request to register PEM labels in the "Textual Encoding Label" registry.
+
 ## Version -00 to -01 ## {#sec-00-01}
 
 * Added the section "Alternative Certificate Status Checking Mechanisms".
