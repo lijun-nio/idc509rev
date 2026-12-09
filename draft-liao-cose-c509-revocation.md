@@ -529,7 +529,7 @@ The value is encoded as described in {{time-encoding}}.  When this extension is 
 
 The `reasonCode` extension is represented by the optional reason byte in the `revokedCerts` entries and by the `removedFromCRLCerts` field ({{reasoncode-encoding}}); the `certificateIssuer` extension is represented by the per-issuer grouping ({{revoked-certs-list}}).  The `holdInstructionCode` extension is not supported.  The `invalidityDate` extension is not carried separately because a `revokedCerts` entry carries a single date; its value is folded into the revocation date as follows.
 
-When an X.509 CRL entry carries an `invalidityDate` that precedes its `revocationDate`, the `invalidityDate` MUST be used as the revocation date in the corresponding C509 CRL entry.  The same rule applies when translating an OCSP revoked status carrying an `invalidityDate`: use the earlier date as `revocationTime`.  A C509 issuer or OCSP responder that knows an invalidity date earlier than the date on which it processed the revocation SHOULD use the invalidity date as the revocation date.  Because the original dates cannot both be retained, this mapping is not reversible.
+When an X.509 CRL entry carries an `invalidityDate` that precedes its `revocationDate`, the `invalidityDate` MUST be used as the revocation date in the corresponding C509 CRL entry.  The same rule applies when translating an OCSP revoked status carrying an `invalidityDate`: use the earlier date as `revocationTime`.  A C509 issuer or OCSP responder that knows an invalidity date earlier than the date on which it processed the revocation MUST use the invalidity date as the revocation date.
 
 ### signatureValue
 
