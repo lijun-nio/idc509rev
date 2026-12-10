@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-08T08:55:59.029170+00:00",
+  "timestamp": "2026-12-10T11:56:13.945597+00:00",
   "repo": "lijun-nio/idc509rev",
   "labels": [
     {
@@ -152,15 +152,15 @@
       "id": "I_kwDOTDu4zs8AAAABGlKJ7A",
       "title": "Update size reduction tables",
       "url": "https://github.com/lijun-nio/idc509rev/issues/3",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "highlunder",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "Pending other updates; after agreeing on the hash trunctation format, we need to update the size comparison",
       "createdAt": "2026-06-24T16:21:20Z",
-      "updatedAt": "2026-10-19T11:39:03Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T09:56:24Z",
+      "closedAt": "2026-12-09T09:56:24Z",
       "comments": [
         {
           "author": "lijun-nio",
@@ -182,6 +182,13 @@
           "body": "Keep open as reminder.",
           "createdAt": "2026-10-19T11:39:03Z",
           "updatedAt": "2026-10-19T11:39:03Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Can close, we will always do this in the future.",
+          "createdAt": "2026-12-09T09:56:24Z",
+          "updatedAt": "2026-12-09T09:56:24Z"
         }
       ]
     },
@@ -497,7 +504,7 @@
       "labels": [],
       "body": "Specify the transport methods to download the CRLs, transmit OCSP requests (to get OCSP responses):\n- HTTP\n- CoAP\n- OSCORE",
       "createdAt": "2026-07-21T15:58:22Z",
-      "updatedAt": "2026-10-19T11:37:36Z",
+      "updatedAt": "2026-12-09T09:57:21Z",
       "closedAt": null,
       "comments": [
         {
@@ -531,9 +538,9 @@
         {
           "author": "rikard-sics",
           "authorAssociation": "COLLABORATOR",
-          "body": "Let us do this, but not urgent",
-          "createdAt": "2026-10-19T11:37:36Z",
-          "updatedAt": "2026-10-19T11:37:36Z"
+          "body": "Keep open, decide to do or not to do, then maybe do it.",
+          "createdAt": "2026-12-09T09:57:21Z",
+          "updatedAt": "2026-12-09T09:57:21Z"
         }
       ]
     },
@@ -660,15 +667,15 @@
       "id": "I_kwDOTDu4zs8AAAABLrWN-w",
       "title": "Prepare for CfA",
       "url": "https://github.com/lijun-nio/idc509rev/issues/14",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "lijun-nio",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "In the meantime I submitted some changes to cover #13 and #12, and also other enhancement.\n\n@rikard-sics @comsats @highlunder @marco-tiloca-sics Please share your commits, comments, etc. to make our draft mature for a CfA.\n\n\n\n",
       "createdAt": "2026-08-06T07:12:04Z",
-      "updatedAt": "2026-11-25T06:43:43Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T09:58:46Z",
+      "closedAt": "2026-12-09T09:58:45Z",
       "comments": [
         {
           "author": "highlunder",
@@ -704,6 +711,13 @@
           "body": "I merged #36.\n\n@rikard-sics Could you upload -02 and ask the WG for comments?",
           "createdAt": "2026-11-25T06:43:43Z",
           "updatedAt": "2026-11-25T06:43:43Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Can close as done, except for moving Joel's implementation.",
+          "createdAt": "2026-12-09T09:58:45Z",
+          "updatedAt": "2026-12-09T09:58:45Z"
         }
       ]
     },
@@ -743,7 +757,7 @@
       "labels": [],
       "body": "Feedback from chairs: NIO are interested. Are there any other parties besides them interested in this work?",
       "createdAt": "2026-10-19T11:54:52Z",
-      "updatedAt": "2026-11-19T10:03:43Z",
+      "updatedAt": "2026-12-09T10:01:04Z",
       "closedAt": null,
       "comments": [
         {
@@ -780,6 +794,20 @@
           "body": "Got also the confirmation of China Mobile.",
           "createdAt": "2026-11-19T10:03:43Z",
           "updatedAt": "2026-11-19T10:03:43Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Also Ericsson.",
+          "createdAt": "2026-12-09T10:00:48Z",
+          "updatedAt": "2026-12-09T10:00:48Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "@lijun-nio Ask those interested parties for reviews.",
+          "createdAt": "2026-12-09T10:01:04Z",
+          "updatedAt": "2026-12-09T10:01:04Z"
         }
       ]
     },
@@ -896,31 +924,39 @@
       "id": "I_kwDOTDu4zs8AAAABb3oncw",
       "title": "Check future versions with the idnits3 checker",
       "url": "https://github.com/lijun-nio/idc509rev/issues/27",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "rikard-sics",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "It will become mandatory.\n\nLink to the checker: https://author-tools.ietf.org/idnits3/",
       "createdAt": "2026-11-02T15:10:25Z",
-      "updatedAt": "2026-11-02T15:10:25Z",
-      "closedAt": null,
-      "comments": []
+      "updatedAt": "2026-12-09T10:02:10Z",
+      "closedAt": "2026-12-09T10:02:09Z",
+      "comments": [
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Closed. Will be automatic in the future.",
+          "createdAt": "2026-12-09T10:02:09Z",
+          "updatedAt": "2026-12-09T10:02:09Z"
+        }
+      ]
     },
     {
       "number": 28,
       "id": "I_kwDOTDu4zs8AAAABcC86tA",
       "title": "Resolving the Name / #6.121 encoding ambiguity in C509 CRLs",
       "url": "https://github.com/lijun-nio/idc509rev/issues/28",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "lijun-nio",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "**In draft-ietf-cose-cbor-encoded-cert:**\n\n```\nName = [ * RDNAttribute ] / SpecialText\n\nSpecialText = text / bytes / tag\n```\n\n**In this draft**, the CRL structure has the following definitions:\n\n```\nauthoritySubject       : Name / #6.121(bytes),\n\nissuer                 : Name / #6.121(bytes) / null,\n```\n\nThis creates an ambiguity. `#6.121` (the tag for alternative 0) is meant to mark a DER-encoded X.509 name, but because `SpecialText` allows `tag`, the same encoding can also be parsed as a `Name`. I see two ways to solve this:\n\n**Option 1: Update draft-ietf-cose-cbor-encoded-cert.** Specify that a name consisting of a single commonName, which is currently encoded using the tag alternative, is instead encoded as `[ * RDNAttribute ]`.\n\n- Pros:\n  - Names in certificates and CRLs use the same encoding, so they can be matched byte for byte.\n- Cons:\n  - Requires a change to the C509 base specification.\n\n**Option 2: Define a new CDDL type in this draft**, e.g. `RDNAttributes`:\n\n```\nRDNAttributes = [ * RDNAttribute ]\n\nauthoritySubject       : RDNAttributes / #6.121(bytes),\n\nissuer                 : RDNAttributes / #6.121(bytes) / null,\n```\n\n- Pros:\n  - No change to the C509 base specification is needed.\n- Cons:\n  - If a certificate's Name consists of a single commonName attribute, it must be re-encoded before it can be compared with the CRL's name.\n\nWhich option would the you prefer?\n@marco-tiloca-sics @highlunder @comsats \n\n@rikard-sics : Maybe we could bring this up during the COSE WG presentation?",
       "createdAt": "2026-11-03T05:53:36Z",
-      "updatedAt": "2026-11-20T09:25:15Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T10:03:17Z",
+      "closedAt": "2026-12-09T10:03:16Z",
       "comments": [
         {
           "author": "rikard-sics",
@@ -991,6 +1027,13 @@
           "body": "For the certificate chain in OCSP messages, similar mechanism applies:\n\nCURRENT:\n\nrequestorCerts / responderCerts: COSE_C509 / #6.121(COSE_X509) / null\n\nNEW:\n\nCertChainVariant = [\n  type: int,\n  chain: any\n]\n\nrequestorCerts / responderCerts: CertChainVariant / null\n",
           "createdAt": "2026-11-20T09:25:15Z",
           "updatedAt": "2026-11-20T09:25:15Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Close as done.",
+          "createdAt": "2026-12-09T10:03:16Z",
+          "updatedAt": "2026-12-09T10:03:16Z"
         }
       ]
     },
@@ -999,15 +1042,15 @@
       "id": "I_kwDOTDu4zs8AAAABfTivYw",
       "title": "Serial Number in the OCSP responses",
       "url": "https://github.com/lijun-nio/idc509rev/issues/29",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "xipki",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "Currently we use `HashId20` (trunctat hash value) over the serial number. I discussed this with some PKI industry experts, and they wish us to use the raw serial number instead. The main reasons are\n- OCSP database needs to have columns to contain HashId20 of the serial numbers. This is difficult to implement. The hash algorithms may vary from OCSP request to request (it is specified in the field `hashAlgorithm`), so the database needs to be extended to have multiple HashId20 columns (each column for one supported hash algorithm). And new algorithms may be registered in the future, and once the database schema is created, it is quite difficult to change it by adding new columns.\n- Our proposal supports also X.509, that means the software needs to support old existing OCSP database, which do not contain such HashId20 columns.\n- The current codebase for X.509 OCSP uses serial number, there are lots of work to support HashId20.\n- The benefit of privacy of using hash value is limited. If one collects enough serial numbers, it can still find the serial number according to the hash value (via look-up).\n\nI needs your input. @rikard-sics  @highlunder @marco-tiloca-sics @comsats.\n\n@rikard-sics : should we also add this point to your presentation slides?\n",
       "createdAt": "2026-11-14T20:53:54Z",
-      "updatedAt": "2026-11-20T09:30:15Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T10:04:10Z",
+      "closedAt": "2026-12-09T10:04:10Z",
       "comments": [
         {
           "author": "marco-tiloca-sics",
@@ -1057,6 +1100,13 @@
           "body": "By changing serial number in OCSP from HashId20 to raw serial number we will usually save 4 - 8 bytes per serial number.\n\nTo reduce the chance of others questioning it, I would like to change the certHash from HashId8 to HashId20.",
           "createdAt": "2026-11-20T09:30:15Z",
           "updatedAt": "2026-11-20T09:30:15Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Close as done.",
+          "createdAt": "2026-12-09T10:04:10Z",
+          "updatedAt": "2026-12-09T10:04:10Z"
         }
       ]
     },
@@ -1065,15 +1115,15 @@
       "id": "I_kwDOTDu4zs8AAAABgpej7g",
       "title": "Merge C509UnsignedOCSPRequest and C509SignedOCSPRequest",
       "url": "https://github.com/lijun-nio/idc509rev/issues/31",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "lijun-nio",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "Currently we have three OCSP request types: Simple, Unsigned and Signed. In the most case, Simple will be used. I am considering to merge both Unsigned and Signed. This align also the OCSP response which has Simple and Basic, besides the Error Response.\n\n@highlunder @rikard-sics @marco-tiloca-sics @comsats Need your input.\n\n# OLD\n\n```\nC509UnsignedOCSPRequest = [\n  ocspRequestType    : 0, ; int16\n  hashAlgorithm      : IntAlgorithmIdentifier,\n  nonce              : bytes .size (16..32) / null,\n  extensions         : IntExtensions,\n  requests           : PerIssuerOCSPRequests\n]\n\nTBSOCSPRequest = (\n  ocspRequestType    : 1, ; int16\n  signatureAlgorithm : IntAlgorithmIdentifier,\n  hashAlgorithm      : IntAlgorithmIdentifier,\n  nonce              : bytes .size (16..32) / null,\n  requestorCertHash  : HashId8,\n  extensions         : IntExtensions,\n  requests           : PerIssuerOCSPRequests,\n  requestorCerts     : COSE_C509 / #6.121(COSE_X509) / null,\n)\n\nC509SignedOCSPRequest = [\n  TBSOCSPRequest,\n  signatureValue     : any,\n]\n```\n\n# NEW:\n\n```\nC509BasicOCSPRequest = [\n  ocspRequestType    : 1, ; int16\n  signatureAlgorithm : IntAlgorithmIdentifier / null, -- null if unsigned\n  hashAlgorithm      : IntAlgorithmIdentifier,\n  nonce              : bytes .size (16..32) / null,\n  extensions         : IntExtensions,\n  requests           : PerIssuerOCSPRequests\n ? ( -- Not present if unsigned\n    requestorCertHash  : HashId8 ,\n    requestorCerts     : COSE_C509 / #6.121(COSE_X509) / null,\n    signatureValue     : any\n  )\n]\n```\nThe signatureAlgorithm field is not in the last group since we need it at the beginning to allow one-pass signature verification.",
       "createdAt": "2026-11-19T08:54:41Z",
-      "updatedAt": "2026-11-19T16:32:10Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T10:05:10Z",
+      "closedAt": "2026-12-09T10:05:10Z",
       "comments": [
         {
           "author": "comsats",
@@ -1095,6 +1145,13 @@
           "body": "The new `C509BasicOCSPRequest` looks good. Thanks!",
           "createdAt": "2026-11-19T16:32:10Z",
           "updatedAt": "2026-11-19T16:32:10Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Close as done.",
+          "createdAt": "2026-12-09T10:05:10Z",
+          "updatedAt": "2026-12-09T10:05:10Z"
         }
       ]
     },
@@ -1103,15 +1160,15 @@
       "id": "I_kwDOTDu4zs8AAAABgptWyA",
       "title": "Rename C509CRL to C509CertificateList to align RFC 5280",
       "url": "https://github.com/lijun-nio/idc509rev/issues/32",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "lijun-nio",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "What about renaming C509CRL to C509CertificateList. ",
       "createdAt": "2026-11-19T09:09:12Z",
-      "updatedAt": "2026-11-19T16:32:32Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T10:05:55Z",
+      "closedAt": "2026-12-09T10:05:55Z",
       "comments": [
         {
           "author": "marco-tiloca-sics",
@@ -1119,6 +1176,13 @@
           "body": "That makes sense.",
           "createdAt": "2026-11-19T16:32:32Z",
           "updatedAt": "2026-11-19T16:32:32Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Close as done.",
+          "createdAt": "2026-12-09T10:05:55Z",
+          "updatedAt": "2026-12-09T10:05:55Z"
         }
       ]
     },
@@ -1127,63 +1191,94 @@
       "id": "I_kwDOTDu4zs8AAAABgw13mw",
       "title": "Add support of Raw Public Key in CRL and OCSP",
       "url": "https://github.com/lijun-nio/idc509rev/issues/33",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "lijun-nio",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "",
       "createdAt": "2026-11-19T16:01:07Z",
-      "updatedAt": "2026-11-19T16:01:07Z",
-      "closedAt": null,
-      "comments": []
+      "updatedAt": "2026-12-09T10:11:00Z",
+      "closedAt": "2026-12-09T10:11:00Z",
+      "comments": [
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Let us not do this.\n\nVanilla OCSP does not support RPK.",
+          "createdAt": "2026-12-09T10:09:53Z",
+          "updatedAt": "2026-12-09T10:10:43Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Close as \"do not do\".",
+          "createdAt": "2026-12-09T10:11:00Z",
+          "updatedAt": "2026-12-09T10:11:00Z"
+        }
+      ]
     },
     {
       "number": 34,
       "id": "I_kwDOTDu4zs8AAAABg_z1SA",
       "title": "Add Conformance Requirements",
       "url": "https://github.com/lijun-nio/idc509rev/issues/34",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "lijun-nio",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "",
       "createdAt": "2026-11-20T10:13:17Z",
-      "updatedAt": "2026-11-20T10:13:17Z",
-      "closedAt": null,
-      "comments": []
+      "updatedAt": "2026-12-09T10:12:49Z",
+      "closedAt": "2026-12-09T10:12:49Z",
+      "comments": [
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Done.",
+          "createdAt": "2026-12-09T10:12:49Z",
+          "updatedAt": "2026-12-09T10:12:49Z"
+        }
+      ]
     },
     {
       "number": 35,
       "id": "I_kwDOTDu4zs8AAAABg_0PSw",
       "title": "Restricted TLS OCSP stapling to `C509SimpleOCSPResponse`",
       "url": "https://github.com/lijun-nio/idc509rev/issues/35",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "lijun-nio",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "",
       "createdAt": "2026-11-20T10:13:42Z",
-      "updatedAt": "2026-11-20T10:13:42Z",
-      "closedAt": null,
-      "comments": []
+      "updatedAt": "2026-12-09T10:15:50Z",
+      "closedAt": "2026-12-09T10:15:50Z",
+      "comments": [
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Done.",
+          "createdAt": "2026-12-09T10:15:50Z",
+          "updatedAt": "2026-12-09T10:15:50Z"
+        }
+      ]
     },
     {
       "number": 37,
       "id": "I_kwDOTDu4zs8AAAABhB875Q",
       "title": "Suggest values for the extension IDs",
       "url": "https://github.com/lijun-nio/idc509rev/issues/37",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "xipki",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "The IDs are needed for the examples",
       "createdAt": "2026-11-20T12:41:17Z",
-      "updatedAt": "2026-11-20T12:41:30Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T10:17:24Z",
+      "closedAt": "2026-12-09T10:17:24Z",
       "comments": [
         {
           "author": "xipki",
@@ -1191,6 +1286,13 @@
           "body": "Resolved in #36 ",
           "createdAt": "2026-11-20T12:41:30Z",
           "updatedAt": "2026-11-20T12:41:30Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Done.",
+          "createdAt": "2026-12-09T10:17:24Z",
+          "updatedAt": "2026-12-09T10:17:24Z"
         }
       ]
     },
@@ -1199,15 +1301,15 @@
       "id": "I_kwDOTDu4zs8AAAABikp7sA",
       "title": "Implementation feedback: X.509 example fixes and unspecified receiver behavior",
       "url": "https://github.com/lijun-nio/idc509rev/issues/39",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "ligefeiBouncycastle",
       "authorAssociation": "NONE",
       "assignees": [],
       "labels": [],
       "body": "I implemented the CRL, CRLInfo and OCSP structures of the draft (at 8a34532) as a local prototype. All 14 examples parse and re-encode byte for byte, the 11 signatures verify and re-sign identically with the example keys, and every certificate hash matches. The points below came up along the way.\n\n### Examples\n\n1. The X.509 CRL examples have no extensions at all:\n   - None of them has cRLNumber or authorityKeyIdentifier (both MUST, RFC 5280 Sections 5.2.3 and 5.2.1).\n   - The delta CRL has no deltaCRLIndicator, so it is a full CRL that carries removeFromCRL entries.\n   - The indirect CRL has no issuingDistributionPoint with indirectCRL TRUE (Section 5.2.5).\n   - The C509 CRL with expiredCertsOnCRL has no X.509 counterpart of it.\n\n   I rebuilt the four with these extensions and re-signed them with the example keys. They are 196, 496, 485 and 559 bytes, so the reductions are 38%, 47%, 49% and 47%, not 17%, 38%, 41% and 40%.\n2. In every X.509 OCSP example except the error response, the nonce extnValue is the raw 16-byte nonce, not the DER of `Nonce ::= OCTET STRING` (RFC 6960 Section 4.4.1). The nonce is also shorter than the 32 octets RFC 9654 requires of requesters. Each X.509 message would grow by 2 bytes, or 18 with a 32-byte nonce.\n3. The two signed request examples that carry the requestor's certificate (and chain) send AcceptableResponseTypes `[0, 1]`. By the text, that ranks the error response as the most preferred type, and type 0 \"does not need to be listed\". `[1]` would match the X.509 requests, which list only id-pkix-ocsp-basic.\n4. The Introduction says C509 OCSP messages are \"40% to 69% smaller\", but the table includes 71% (Unsigned Basic OCSP Request).\n\n### Text\n\n1. dateLength: \"the offset MUST fit within the specified byte length without leading zero bytes\" cannot hold when the largest offset is 0. That happens with one entry dated at the RECOMMENDED baseDate, which needs dateLength 1 and the byte 0x00. The delta example's first entry is `0000`. Suggest: \"dateLength is the smallest number of bytes that holds the largest offset in revokedCerts and removedFromCRLCerts (1 if all offsets are 0)\". Say the same for serialNumberLength, across both lists.\n2. With dateLength 0, the draft does not say what baseDate holds, although the field is mandatory and the notBefore rule still applies to it. The value then carries no information. Suggest: baseDate MUST be 0 and receivers ignore it, with the notBefore rule not applying (see the next item).\n3. \"baseDate MUST be greater than or equal to the issuer certificate's notBefore\" has three problems:\n   - It does not say which certificate applies in an indirect CRL.\n   - A receiver cannot check it without that certificate.\n   - After a CA certificate is renewed with a later notBefore, an earlier revocation date can no longer be encoded.\n\n   Suggest dropping it, or replacing it with \"baseDate MUST NOT be later than the earliest date in the entries\".\n4. removedFromCRLCerts is not excluded from a full CRL. RFC 5280 Section 5.3.1 allows removeFromCRL only in delta CRLs. Suggest: MUST be null when baseCrlNumber is null.\n5. Nothing forbids two PerIssuerRevokedCerts for the same issuer, or a serial number that appears twice (within revokedCerts, or in both lists). A binary search then returns one of them arbitrarily. Suggest MUST NOT, and \"strictly ascending\" for bit 0.\n6. The draft does not say what a receiver does with reason byte 7, 8 or above 10 in revokedCerts, or in RevokedInfo.revocationReason (uint8). Suggest: reject.\n7. IntExtension keeps only the int branch of the C509 Extension and drops the ~oid branch, so a CRL or OCSP extension without a registry value cannot be carried at all. The draft does not say whether this is deliberate. If it is, please say so and say how an unregistered extension is to be handled. If not, add the ~oid branch, as in C509 certificates. This affects:\n   - issuingDistributionPoint: it has neither a field nor a value. The issuer field of PerIssuerRevokedCerts stands in for indirectCRL, but distributionPoint, onlyContainsUserCerts, onlyContainsCACerts and onlySomeReasons have no equivalent. So scoped or partitioned CRLs cannot be expressed, and the scope checks of RFC 5280 Section 6.3.3 cannot be applied.\n   - issuerAltName, freshestCRL and authorityInfoAccess: Table \"CRL extensions\" marks them \"-\", although the C509 Extensions registry has 25, 29 and 9. Please say whether those values may be used in crlExtensions.\n   - invalidityDate: it has no per-entry place in a CRL, and it is common with keyCompromise. In OCSP, RFC 6960 Section 4.4.5 allows the CRL entry extensions as singleExtensions, but Table \"OCSP extensions\" leaves out Section 4.4.5, and the single response extensions have no value for invalidityDate either.\n\n   There is also no rule that an extensionID appears only once.\n8. Two cases where NameVariant for the issuer is not defined:\n   - A C509 certificate whose issuer field is null (self-issued, e.g. a key rollover certificate) has no \"issuer field\" to copy. Suggest \"the issuer name (the subject when issuer is null)\".\n   - For a type 3 certificate, the CRL section does not say whether to use NameVariant type 0 or 4, although the OCSP section treats type 3 as X.509.\n9. signatureAlgorithm should exclude id-alg-unsigned (5) and the ECDH PoP algorithms (14 to 16): neither gives a signature a relying party can check. In C509BasicOCSPRequest, 5 would be a second way to say \"unsigned\" next to null.\n10. hashAlgorithm is typed IntAlgorithmIdentifier, which the draft defines as the int form of the C509 AlgorithmIdentifier, but its values come from the COSE Algorithms registry. A separate alias, e.g. `COSEHashAlgorithm = int16`, would avoid reading it against the wrong registry.\n11. \"An OCSP responder MUST use in a response the same issuerCertHash value as in the corresponding request\" only works if the response uses the request's hashAlgorithm, but that is not stated. Also, nothing says what a receiver does when the first certificate in requestorCerts or responderCerts does not match requestorCertHash or responderCertHash. Suggest: reject.\n12. TN Query is \"allowed only in the single-request extensions\", so C509SimpleOCSPRequest, the only request type clients MUST support, cannot carry it. A STIR client must then use C509BasicOCSPRequest, which clients only MAY support. Either allow TN Query in the Simple request's extensions, or say STIR clients MUST support Basic.\n13. responseStatus: the CDDL allows -128..127, but the table gives successful no value and defines only 1, 2, 3, 5 and 6. Say how a receiver treats any other value, such as `[0, 0]`, an error response whose status reads as successful. Suggest: reject.\n14. Serial number normalization is only a sender rule. Say a responder returns malformedRequest for a serialNumber with a leading zero byte, as it does for serial number 0.\n15. PEM labels: the \"Textual Encoding Label\" registry under \"PKIX Parameters\" does not exist (as already noted for additions).",
       "createdAt": "2026-11-25T22:32:09Z",
-      "updatedAt": "2026-11-30T19:26:30Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-09T10:44:31Z",
+      "closedAt": "2026-12-09T10:44:31Z",
       "comments": [
         {
           "author": "rikard-sics",
@@ -1685,7 +1787,7 @@
       "labels": [],
       "body": "Two potential small additions to the Security Considerations section, each independent of the other, so either can be dropped.\n\n1. **Signature Verification: deterministic encoding.** Verifying the signature over the bytes as received becomes a MUST (was SHOULD), and a message that is not deterministically encoded (the Terminology section already defines \"CBOR\" as deterministically encoded CBOR) MUST be rejected. Otherwise implementations can interpret the same signed bytes differently, and values computed over the encoding, such as cache keys, are not stable.\n\n2. **New subsection Certificate Status.** `not-issued` and `unknown` do not assert that a certificate is valid, and a relying party MUST NOT treat them as `good`. A responder that knows that a serial number was not issued SHOULD return `not-issued` rather than `good`. This is a SHOULD because RFC 6960, Section 2.2, allows `good` for a serial number that was never issued.\n",
       "createdAt": "2026-10-31T00:27:33Z",
-      "updatedAt": "2026-11-02T14:45:01Z",
+      "updatedAt": "2026-12-09T13:16:01Z",
       "baseRepository": "lijun-nio/idc509rev",
       "baseRefName": "main",
       "baseRefOid": "a6d1b1a72440ce25e789cb3ae88982a3624a7b32",
@@ -1724,6 +1826,20 @@
           "body": "Okay, I will take a decision to submit now without this PR. We can of course include it (modified or not) in the next version",
           "createdAt": "2026-11-02T14:45:01Z",
           "updatedAt": "2026-11-02T14:45:01Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "@highlunder Will apply comments/changes and then merge PR.\r\n",
+          "createdAt": "2026-12-09T09:47:46Z",
+          "updatedAt": "2026-12-09T09:47:46Z"
+        },
+        {
+          "author": "xipki",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Merge this PR after #40 and #39 due reduce the work in case of conflict.",
+          "createdAt": "2026-12-09T13:16:01Z",
+          "updatedAt": "2026-12-09T13:16:01Z"
         }
       ],
       "reviews": [
@@ -1850,6 +1966,26 @@
               "body": "That suggests that a \"SHOULD\" is appropriate then, as there are actually existing cases of deviations where \"good\" is returned. Then it would be good to state those reasons.",
               "createdAt": "2026-11-02T14:23:35Z",
               "updatedAt": "2026-11-02T14:23:35Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOTDu4zs8AAAABdP7OoA",
+          "commit": {
+            "abbreviatedOid": "2235391"
+          },
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-12-09T09:50:19Z",
+          "updatedAt": "2026-12-09T09:50:19Z",
+          "comments": [
+            {
+              "originalPosition": 15,
+              "body": "Proposal: Add sentences with motivation. Why are there reasons to deviate from the SHOULD and what happens if you do.",
+              "createdAt": "2026-12-09T09:50:19Z",
+              "updatedAt": "2026-12-09T09:50:20Z"
             }
           ]
         }
@@ -2137,13 +2273,13 @@
       "labels": [],
       "body": "See #39 ",
       "createdAt": "2026-11-30T19:20:35Z",
-      "updatedAt": "2026-12-03T03:23:29Z",
+      "updatedAt": "2026-12-10T00:39:27Z",
       "baseRepository": "lijun-nio/idc509rev",
       "baseRefName": "main",
       "baseRefOid": "8a34532641a6ab7a62e40a8480574435a289a4fe",
       "headRepository": "lijun-nio/idc509rev",
       "headRefName": "ligefei-feedback",
-      "headRefOid": "8b2be79375604b96159ca488985fe4e900e73c2f",
+      "headRefOid": "d8e39864bec7c43554732cd0630f04912ab63751",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -2155,6 +2291,82 @@
           "body": "Thanks, Lijun. I re-ran my prototype against 5696f1b. All 14 examples parse and re-encode byte for byte, the 11 signatures verify and re-sign identically, the certificate hashes match, and all 42 stated sizes and reductions match the data. E1 to E4 and T1 to T15 are addressed; for T6 you chose to treat unknown reason codes as revoked rather than reject them, which is fine with me.\r\n\r\nI also checked the example files added in 8b2be79. The 50 files the draft cites match its inline data byte for byte, each .bin and .der matches its .hex or .pem, all X.509 and C509 signatures verify, and each type 3 certificate converts to exactly its x509cert.pem. One fix: the link in \"Location of Test Vectors\" returns 404. Suggest https://github.com/lijun-nio/idc509rev/tree/main/examples-version-02, which works once this PR is merged; a link to the ligefei-feedback branch would break when the branch is deleted.\r\n\r\nSome points on the new text:\r\n\r\n1. invalidityDate (CRL Entry Extensions). The new text puts the invalidity date in place of the revocation date: MUST when translating an X.509 CRL entry or an OCSP status, SHOULD for C509 issuers and responders. RFC 5280 Section 5.3.2 keeps the two dates apart: the revocation date is when the CA processed the revocation, and \"the revocation date SHOULD NOT precede the date of issue of earlier CRLs\". A compromise date usually does precede earlier CRLs. A relying party that compares the revocation date with an earlier CRL, or with a time of use, then gets a different answer from the C509 CRL than from the X.509 one. The examples also say the two forms are not convertible, while this paragraph defines a conversion. Suggest keeping the RFC 5280 meaning and dropping both requirements, so that invalidityDate is simply not carried.\r\n\r\n2. Future Use values (Common Types). The text lets extensionID take values from the Private Use and Future Use ranges of the \"C509 Extensions\" registry. IANA lists 32768-65535 as Reserved for Private Use and 65536 and above as Reserved for Future Use. Using reserved or unassigned values can clash with a later assignment. Suggest: Private Use values MAY be used; any other value MUST be registered.\r\n\r\n3. Reason code 8 on receipt. Senders MUST NOT put 8 in revokedCerts or RevokedInfo, but the text does not say what a receiver does if one arrives. Suggest: treat the certificate as revoked, as for an unrecognized code, so that no implementation reads 8 as a removal.\r\n\r\n4. Scope (CRL Extensions). The new sentence that a relying party must establish that a C509 CRL covers the certificate does not say how. As a C509 CRL cannot be scoped, suggest saying that it covers all certificates of authoritySubject and of each issuer in revokedCertsList. An indirect C509 CRL would then be used where RFC 5280 Section 6.3.3 (b)(1) accepts an indirect CRL, i.e. where the certificate's cRLDistributionPoints names the CRL issuer in cRLIssuer.\r\n\r\n5. Repeated serial numbers. Receivers MUST now reject a repeated serial number, also across revokedCerts and removedFromCRLCerts. With bit 0 of flags set this takes one pass. With it clear, a receiver has to keep every serial number of the issuer, even to look up one certificate. Suggest making bit 0 mandatory, or applying the receiver check only to sorted lists.\r\n\r\n6. Implementation #1. c509rev was last changed on 2026-11-18. It still encodes authoritySubject as a plain Name and OCSP serial numbers as serialNumberHash. So the statement that its output matches the examples byte for byte no longer holds for this text.",
           "createdAt": "2026-12-03T03:23:29Z",
           "updatedAt": "2026-12-03T03:23:29Z"
+        },
+        {
+          "author": "lijun-nio",
+          "authorAssociation": "OWNER",
+          "body": "Could we drop the sort bit and say the list MUST be sorted?",
+          "createdAt": "2026-12-09T08:36:33Z",
+          "updatedAt": "2026-12-09T08:36:33Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "All: Please review and then we can merge.",
+          "createdAt": "2026-12-09T09:52:26Z",
+          "updatedAt": "2026-12-09T09:52:26Z"
+        },
+        {
+          "author": "ligefeiBouncycastle",
+          "authorAssociation": "NONE",
+          "body": "Thanks, Lijun. On the sort bit: yes. I'd keep the bit numbering and say bit 0 MUST be set, with receivers rejecting a CRL where it is clear. The flags value 0x03 in the four CRL examples then stays valid and no example needs re-signing. Lines 413, 429 and 1145 and the change-log entry need the matching edit.\r\n\r\nOn 1871f35: my point 1 was not about SHOULD versus MUST, but that invalidityDate should not replace the revocation date at all. With the MUST, a C509 CRL or OCSP response carries an earlier date for a certificate than the X.509 CRL from the same CA, and that date can precede earlier CRLs, which RFC 5280 Section 5.3.2 says it SHOULD NOT. The mapping is also still not reversible, since the processing date is lost. I'd prefer not carrying invalidityDate, as highlunder also suggested. If you keep the rule, please say that it departs from RFC 5280 Section 5.3.2 and keep the sentence on reversibility.\r\n\r\nOn extensionID: Section 8.8 of the C509 draft reserves [65536, 2^63-1] for Future Use, and RFC 8126 Section 6 defines reserved values as not available for assignment. Dropping \"and Future Use\" from the sentence at line 235 fixes it.\r\n\r\nOn d8e3986: fine to drop. A follow-up could say that a C509 CRL entry for an issuer other than authoritySubject applies to a certificate only when its cRLDistributionPoints names authoritySubject in cRLIssuer (RFC 5280 Section 6.3.3 (b)(1)), since there is no IDP extension to check.",
+          "createdAt": "2026-12-10T00:39:27Z",
+          "updatedAt": "2026-12-10T00:39:27Z"
+        }
+      ],
+      "reviews": [
+        {
+          "id": "PRR_kwDOTDu4zs8AAAABdBSiiQ",
+          "commit": {
+            "abbreviatedOid": "8b2be79"
+          },
+          "author": "highlunder",
+          "authorAssociation": "COLLABORATOR",
+          "state": "COMMENTED",
+          "body": "On point 6 (Implementation #1): that is correct, `c509rev` on `main` still has the -01 structures. The update is on the branch `c509rev/draft-02` (#42). It follows the structures on `main` and the content rules of this PR: the decoder rejects non-deterministic encodings, signature algorithms 5 / 14 / 15 / 16, repeated extensions, serial numbers with a leading zero byte, empty lists that should be `null`, repeated issuers and serial numbers, and unsorted entries when bit 0 is set. All fourteen files in `examples-version-02/` decode and re-encode to the same bytes, and the eleven signed ones verify. The branch merges cleanly with this one, and I will switch the test data to the files of this PR once it is merged.\n\nOn the other points of ligefeiBouncycastle's review, from the implementation side:\n\n- **1 (`invalidityDate`)**: agree with not carrying it and dropping the two requirements. The revocation date then keeps its RFC 5280 meaning, a relying party gets the same answer from the C509 CRL as from the X.509 one, and the text no longer defines a conversion that cannot be reversed.\n- **3 (reason code 8 on receipt)**: agree, the text should say it. \"Treat as revoked\" is what an implementation does anyway if it handles 8 like an unrecognized code.\n- **5 (repeated serial numbers)**: agree that the receiver rule is expensive when bit 0 is not set. A constrained receiver that looks up one certificate would have to keep or sort all serial numbers of the issuer just to reject the CRL. With bit 0 set, the order check and the duplicate check are one pass per list plus one merge pass over the two lists. Either of the two proposals solves it; applying the receiver check only when bit 0 is set is the smaller change to the text.\n\nOne addition: currently the change log \"Version -01 to -02\" has no line for the nonce maximum (32 to 128 bytes), and none yet for the changes of this PR (extension rules, CRL ordering and uniqueness rules, `invalidityDate`, removal of the PEM label registration).\n",
+          "createdAt": "2026-12-08T14:25:18Z",
+          "updatedAt": "2026-12-08T14:25:18Z",
+          "comments": []
+        }
+      ]
+    },
+    {
+      "number": 42,
+      "id": "PR_kwDOTDu4zs8AAAABVJnmSg",
+      "title": "c509rev: follow the restructured messages and enforce the content rules",
+      "url": "https://github.com/lijun-nio/idc509rev/pull/42",
+      "state": "OPEN",
+      "author": "highlunder",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "## Summary\n\nUpdates the `c509rev` reference implementation to the current structures of the draft and to the rules for the contents of CRLs and OCSP messages. Only files under `c509rev/` change.\n\nTwo commits:\n\n1. **Structures (as on `main`).**\n   - Certificate identifiers are `HashedId` values: the leading 8 to 64 bytes of the hash. A receiver compares as many bytes as it received.\n   - Certificates are named by their `SerialNumber` (1 to 20 bytes) instead of a serial number hash.\n   - Names in a CRL are `NameVariant` values, and carried chains are `CertChainVariant` values (types 0 and 4).\n   - The CRL type is `C509CertificateList`. The OCSP request types are Basic (1), signed when `signatureAlgorithm` is not null, and Simple (2).\n   - The nonce is 16 to 128 bytes.\n\n2. **Content rules (as added by #40).**\n   - The decoder rejects:\n     - input that is not deterministically encoded;\n     - a `signatureAlgorithm` that does not produce a signature (5, 14, 15, 16);\n     - an extension that appears twice in one extensions field;\n     - a serial number with a leading zero byte;\n     - time values that overflow;\n     - CRL lists that are empty instead of `null`, and entries without `revokedCertsControl`;\n     - an issuer or a serial number that appears more than once;\n     - entries flagged as sorted that are not in strictly ascending order.\n   - `RevokedCertsControl::for_entries` derives `flags`, the smallest `serialNumberLength` and `dateLength`, and `baseDate` from the entries. `C509CertificateList::validate` reports a CRL that a sender must not produce, and `sign` refuses it.\n   - The new `check` module compares the first carried certificate with `requestorCertHash` / `responderCertHash`, and a response with the request it answers (not an Error response, same `hashAlgorithm`, `issuerCertHash` values from the request, nonce echoed).\n\nBecause the decoder requires that a decoded object encodes back to its input, a signature is verified over the bytes as received.\n\n## Relation to #40\n\nThe example data in the tests is that of `main`. This branch merges cleanly with `ligefei-feedback`, and the fourteen example files in `examples-version-02/` of #40 decode with this code; the eleven signed ones verify with the keys in that directory. Replacing the example data in the tests with the files of #40 is a follow-up for when #40 is merged.\n\nWith this change the statement in Implementation Status, that the encoder output matches the examples byte for byte, holds again for the examples on `main`.\n\n## Not covered\n\nStated in `c509rev/README.md`. In short:\n\n- Left to the caller: critical extensions that are not recognised, checks of `thisUpdate` / `nextUpdate` / `producedAt` against the current time, matching a response against hashes the client computed itself and against the serial numbers it asked about, the treatment of reason codes, and the sender rules for OCSP messages (`validate` covers CRLs).\n- The decoder accepts some CRLs a sender must not produce (reserved `flags` bits, lengths larger than needed, an `issuer` equal to `authoritySubject`, removed entries in a full CRL, a `baseDate` with `dateLength` 0). `validate` reports them.\n- The certificate hash of a type 3 certificate in a C509 chain is not checked, as the DER-encoded X.509 certificate is not reconstructed.\n- Extensions are carried as identifier and encoded value and are not interpreted.\n\n## Change in the size example\n\n`cargo run --example sizes` now builds its CRLs with `for_entries`, so the size of an entry follows from the serial numbers and dates (3 bytes for one entry, 7 bytes at 10000 entries with the values used there) instead of a fixed layout. The OCSP sizes are unchanged.\n\n## Testing\n\n    cargo test --manifest-path c509rev/Cargo.toml --all-targets\n    cargo build --manifest-path c509rev/Cargo.toml --all-targets\n\n84 tests pass, no warnings. All fourteen examples of the draft on `main` decode and re-encode to the same bytes, the eleven signed ones verify with the keys of the example certificates, and the CRL example signed with the published CA key is reproduced. Each rejection has a test with a modified example.\n\n\ud83e\udd16 In cooperation with [Claude Code](https://claude.com/claude-code) ",
+      "createdAt": "2026-12-08T14:13:24Z",
+      "updatedAt": "2026-12-09T09:54:39Z",
+      "baseRepository": "lijun-nio/idc509rev",
+      "baseRefName": "main",
+      "baseRefOid": "8a34532641a6ab7a62e40a8480574435a289a4fe",
+      "headRepository": "lijun-nio/idc509rev",
+      "headRefName": "c509rev/draft-02",
+      "headRefOid": "250806a9e4c385baa6edc54bd5b8b50a7917649b",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "@highlunder Go ahead and merge.",
+          "createdAt": "2026-12-09T09:53:40Z",
+          "updatedAt": "2026-12-09T09:53:40Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Check draft: What is this implementation aligned with, is it consistent with what we state in the draft?",
+          "createdAt": "2026-12-09T09:54:39Z",
+          "updatedAt": "2026-12-09T09:54:39Z"
         }
       ],
       "reviews": []
