@@ -1232,6 +1232,9 @@ svg {
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3.2.11.2.1">
                         <p id="section-toc.1-1.6.2.3.2.11.2.1.1"><a href="#section-6.3.11.1" class="auto internal xref">6.3.11.1</a>.  <a href="#name-freshestcrl" class="internal xref">freshestCRL</a></p>
 </li>
+                      <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3.2.11.2.2">
+                        <p id="section-toc.1-1.6.2.3.2.11.2.2.1"><a href="#section-6.3.11.2" class="auto internal xref">6.3.11.2</a>.  <a href="#name-issuingdistributionpoint" class="internal xref">issuingDistributionPoint</a></p>
+</li>
                     </ul>
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3.2.12">
@@ -2238,7 +2241,7 @@ Removed-certificate entries have a fixed length.  If bit 0 of <code>flags</code>
           <h4 id="name-crl-extensions">
 <a href="#section-6.3.11" class="section-number selfRef">6.3.11. </a><a href="#name-crl-extensions" class="section-name selfRef">CRL Extensions</a>
           </h4>
-<p id="section-6.3.11-1">The <code>crlExtensions</code> field contains extensions for the CRL.  This document defines no new CRL-level extension; among the extensions defined in <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>, it carries only <code>freshestCRL</code> in this field (see <a href="#ext-freshest-crl" class="auto internal xref">Section 6.3.11.1</a>) and replaces several others with dedicated fields.<a href="#section-6.3.11-1" class="pilcrow">¶</a></p>
+<p id="section-6.3.11-1">The <code>crlExtensions</code> field contains extensions for the CRL.  This document defines no new CRL-level extension; among the extensions defined in <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>, it carries only <code>freshestCRL</code> (<a href="#ext-freshest-crl" class="auto internal xref">Section 6.3.11.1</a>) and <code>issuingDistributionPoint</code> (<a href="#ext-issuing-dp" class="auto internal xref">Section 6.3.11.2</a>) in this field and replaces several others with dedicated fields.<a href="#section-6.3.11-1" class="pilcrow">¶</a></p>
 <p id="section-6.3.11-2"><a href="#tab-crlExt" class="auto internal xref">Table 3</a> lists X.509 CRL extensions and their equivalents.  A registry value in the Code column identifies the extension by its value in the "C509 Extensions" registry; such an extension <span class="bcp14">MAY</span> appear in <code>crlExtensions</code> with that value, subject to the rules below.  A dash indicates that the extension is represented by a dedicated field or is not supported.  Extensions represented by dedicated fields or marked as not supported in this table <span class="bcp14">MUST NOT</span> be carried in either <code>crlExtensions</code> or <code>PerIssuerRevokedCerts.extensions</code>.<a href="#section-6.3.11-2" class="pilcrow">¶</a></p>
 <span id="name-crl-extensions-and-their-eq"></span><div id="tab-crlExt">
 <table class="center" id="table-3">
@@ -2290,12 +2293,12 @@ Removed-certificate entries have a fixed length.  If bit 0 of <code>flags</code>
 </td>
               </tr>
               <tr>
-                <td class="text-left" rowspan="1" colspan="1">-</td>
+                <td class="text-left" rowspan="1" colspan="1">TBD14 (132)</td>
                 <td class="text-left" rowspan="1" colspan="1">issuingDistributionPoint</td>
                 <td class="text-left" rowspan="1" colspan="1">
                   <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.5" class="relref">Section 5.2.5</a></span>
 </td>
-                <td class="text-left" rowspan="1" colspan="1">Not supported; an indirect CRL is represented by <code>authoritySubject</code> and the per-issuer <code>issuer</code> field (see below)</td>
+                <td class="text-left" rowspan="1" colspan="1">extension <code>issuingDistributionPoint</code> in <code>crlExtensions</code> (<a href="#ext-issuing-dp" class="auto internal xref">Section 6.3.11.2</a>); an indirect CRL is represented by <code>authoritySubject</code> and the per-issuer <code>issuer</code> field (see below)</td>
               </tr>
               <tr>
                 <td class="text-left" rowspan="1" colspan="1">29</td>
@@ -2335,15 +2338,40 @@ Removed-certificate entries have a fixed length.  If bit 0 of <code>flags</code>
           </table>
 </div>
 <p id="section-6.3.11-4">The <code>authorityKeyIdentifier</code>, <code>cRLNumber</code>, and <code>deltaCRLIndicator</code> extensions are replaced by the <code>authorityKeyIdentifier</code>, <code>crlNumber</code>, and <code>baseCrlNumber</code> fields, respectively, and <span class="bcp14">MUST NOT</span> also be carried in <code>crlExtensions</code> or <code>PerIssuerRevokedCerts.extensions</code>.<a href="#section-6.3.11-4" class="pilcrow">¶</a></p>
-<p id="section-6.3.11-5">The <code>issuingDistributionPoint</code> extension is not supported.  Its <code>indirectCRL</code> function is represented structurally: <code>authoritySubject</code> identifies the CRL issuer, and each <code>PerIssuerRevokedCerts</code> entry identifies the issuer of the certificates it covers (<a href="#revoked-certs-list" class="auto internal xref">Section 6.3.10</a>); a per-issuer <code>issuer</code> different from the CRL's <code>authoritySubject</code> indicates an indirect CRL.  The other functions of <code>issuingDistributionPoint</code> -- restricting a CRL to a distribution point, to end-entity or CA certificates, or to a subset of reason codes (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.5" class="relref">Section 5.2.5</a></span>) -- have no equivalent.  A C509 CRL <span class="bcp14">MUST NOT</span> be used to represent a CRL with such restrictions.<a href="#section-6.3.11-5" class="pilcrow">¶</a></p>
+<p id="section-6.3.11-5">The <code>issuingDistributionPoint</code> extension is carried in <code>crlExtensions</code> (<a href="#ext-issuing-dp" class="auto internal xref">Section 6.3.11.2</a>), without its <code>indirectCRL</code> and <code>onlyContainsAttributeCerts</code> fields.  The <code>indirectCRL</code> function is represented structurally: <code>authoritySubject</code> identifies the CRL issuer, and each <code>PerIssuerRevokedCerts</code> entry identifies the issuer of the certificates it covers (<a href="#revoked-certs-list" class="auto internal xref">Section 6.3.10</a>); a per-issuer <code>issuer</code> different from the CRL's <code>authoritySubject</code> indicates an indirect CRL.  Restricting a CRL to attribute certificates (<code>onlyContainsAttributeCerts</code>, <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.5" class="relref">Section 5.2.5</a></span>) has no equivalent, and a C509 CRL <span class="bcp14">MUST NOT</span> be used to represent such a CRL.<a href="#section-6.3.11-5" class="pilcrow">¶</a></p>
 <p id="section-6.3.11-6">The <code>issuerAltName</code> and <code>authorityInfoAccess</code> CRL extensions are not supported and <span class="bcp14">MUST NOT</span> be carried in <code>crlExtensions</code> or <code>PerIssuerRevokedCerts.extensions</code>; the corresponding "C509 Extensions" registry values 25 and 9 are not used in CRLs.<a href="#section-6.3.11-6" class="pilcrow">¶</a></p>
 <div id="ext-freshest-crl">
 <section id="section-6.3.11.1">
             <h5 id="name-freshestcrl">
 <a href="#section-6.3.11.1" class="section-number selfRef">6.3.11.1. </a><a href="#name-freshestcrl" class="section-name selfRef">freshestCRL</a>
             </h5>
-<p id="section-6.3.11.1-1">The <code>freshestCRL</code> extension identifies how delta CRL information for this full CRL is obtained.  Among the extensions defined in <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>, it is the only CRL-level extension that this document carries in <code>crlExtensions</code>; the others are replaced by dedicated fields or are not supported (<a href="#tab-crlExt" class="auto internal xref">Table 3</a>).  The extension identifier is the "C509 Extensions" registry value 29.<a href="#section-6.3.11.1-1" class="pilcrow">¶</a></p>
+<p id="section-6.3.11.1-1">The <code>freshestCRL</code> extension identifies how delta CRL information for this full CRL is obtained.  Among the extensions defined in <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span>, it and <code>issuingDistributionPoint</code> (<a href="#ext-issuing-dp" class="auto internal xref">Section 6.3.11.2</a>) are the only CRL-level extensions that this document carries in <code>crlExtensions</code>; the others are replaced by dedicated fields or are not supported (<a href="#tab-crlExt" class="auto internal xref">Table 3</a>).  The extension identifier is the "C509 Extensions" registry value 29.<a href="#section-6.3.11.1-1" class="pilcrow">¶</a></p>
 <p id="section-6.3.11.1-2">The extension <span class="bcp14">MUST</span> be encoded as a non-critical extension, i.e., <code>extensionID</code> <span class="bcp14">MUST</span> be 29 and <span class="bcp14">MUST NOT</span> be -29, and it <span class="bcp14">MUST NOT</span> appear in a delta CRL (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.6" class="relref">Section 5.2.6</a></span>).  The extension value is the <code>FreshestCRL</code> value defined for C509 certificates (<span>[<a href="#I-D.ietf-cose-cbor-encoded-cert" class="cite xref">I-D.ietf-cose-cbor-encoded-cert</a>], <a href="https://datatracker.ietf.org/doc/html/draft-ietf-cose-cbor-encoded-cert-21#section-3.3" class="relref">Section 3.3</a></span>), with the following restriction: in each <code>DistributionPointName</code>, the <code>reasons</code> and <code>cRLIssuer</code> fields <span class="bcp14">MUST</span> be <code>null</code>, because only the <code>fullName</code> field is meaningful in a CRL (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.6" class="relref">Section 5.2.6</a></span>).  The text-string shorthand for a single full name <span class="bcp14">MAY</span> also be used.  Each distribution point name identifies a location at which a delta CRL with the same scope as this CRL can be obtained.<a href="#section-6.3.11.1-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="ext-issuing-dp">
+<section id="section-6.3.11.2">
+            <h5 id="name-issuingdistributionpoint">
+<a href="#section-6.3.11.2" class="section-number selfRef">6.3.11.2. </a><a href="#name-issuingdistributionpoint" class="section-name selfRef">issuingDistributionPoint</a>
+            </h5>
+<p id="section-6.3.11.2-1">The <code>issuingDistributionPoint</code> extension identifies the CRL distribution point and scope for this CRL (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.5" class="relref">Section 5.2.5</a></span>).  The extension identifier is the "C509 Extensions" registry value TBD14 (132).  As required by <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.5" class="relref">Section 5.2.5</a></span>, the extension <span class="bcp14">MUST</span> be encoded as a critical extension.  It is a CRL-level extension and <span class="bcp14">MUST NOT</span> appear in <code>PerIssuerRevokedCerts.extensions</code>.  The fields have the meaning defined in <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.2.5" class="relref">Section 5.2.5</a></span>; the <code>indirectCRL</code> and <code>onlyContainsAttributeCerts</code> fields of <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span> are not carried (see <a href="#crl-extensions" class="auto internal xref">Section 6.3.11</a>).  <code>distributionPoint</code> is <code>null</code> when no distribution point name is given.  <code>onlySomeReasons</code> is <code>null</code> when the CRL covers all reasons.  The extension <span class="bcp14">MUST NOT</span> be included if <code>distributionPoint</code> and <code>onlySomeReasons</code> are both <code>null</code> and <code>onlyContainsUserCerts</code> and <code>onlyContainsCACerts</code> are both false.  A relying party processes this extension as specified in <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-6.3.3" class="relref">Section 6.3.3</a></span>.<a href="#section-6.3.11.2-1" class="pilcrow">¶</a></p>
+<p id="section-6.3.11.2-2">The extension value <span class="bcp14">MUST</span> be encoded as follows.<a href="#section-6.3.11.2-2" class="pilcrow">¶</a></p>
+<div class="lang-cddl sourcecode" id="section-6.3.11.2-3">
+<pre>
+IssuingDistributionPoint = [
+  distributionPoint     : tstr / null,
+  ; at most one of onlyContainsUserCerts and onlyContainsCACerts
+  ; is true
+  onlyContainsUserCerts : bool,
+  onlyContainsCACerts   : bool,
+  onlySomeReasons       : ReasonFlags / null,
+]
+
+; ReasonFlags is encoded in the same way as KeyUsage in C509
+; certificates
+ReasonFlags = int
+</pre><a href="#section-6.3.11.2-3" class="pilcrow">¶</a>
+</div>
 </section>
 </div>
 </section>
@@ -3820,6 +3848,14 @@ to use this information as they see fit".<a href="#section-8-5" class="pilcrow">
 |       | DER:             06 09 2B 06 01 05 05 07 30 01 0A        |
 |       | Comments:        draft-ietf-stir-certificates-ocsp       |
 |       | extensionValue:  TNQuery                                 |
+|       | Reference:       [[this document]]                       |
++-------+----------------------------------------------------------+
+| TBD14 | Name:            Issuing Distribution Point              |
+| (132) | Identifiers:     id-ce-issuingDistributionPoint          |
+|       | OID:             2.5.29.28                               |
+|       | DER:             06 03 55 1D 1C                          |
+|       | Comments:        RFC 5280                                |
+|       | extensionValue:  IssuingDistributionPoint                |
 |       | Reference:       [[this document]]                       |
 +-------+----------------------------------------------------------+
 </pre>
@@ -8206,7 +8242,7 @@ C509BasicOCSPResponse
             <p id="appendix-B.1-1.9.1">Increased the maximum length of the OCSP nonce from 32 to 128 bytes, aligned with <span>[<a href="#RFC9654" class="cite xref">RFC9654</a>]</span>.<a href="#appendix-B.1-1.9.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-B.1-1.10">
-            <p id="appendix-B.1-1.10.1">Specified rules for extensions: only the integer form of <code>extensionID</code> is supported, an extension appears at most once in one <code>IntExtensions</code> value, an occurrence at a lower level takes precedence over one at a higher level, and a critical extension that cannot be processed causes the whole CRL, OCSP request, or OCSP response to be rejected.  Listed for each X.509 CRL and CRL entry extension whether it is represented by a field, carried as an extension, or not supported, and added the <code>freshestCRL</code> CRL extension.<a href="#appendix-B.1-1.10.1" class="pilcrow">¶</a></p>
+            <p id="appendix-B.1-1.10.1">Specified rules for extensions: only the integer form of <code>extensionID</code> is supported, an extension appears at most once in one <code>IntExtensions</code> value, an occurrence at a lower level takes precedence over one at a higher level, and a critical extension that cannot be processed causes the whole CRL, OCSP request, or OCSP response to be rejected.  Listed for each X.509 CRL and CRL entry extension whether it is represented by a field, carried as an extension, or not supported, and added the <code>freshestCRL</code> and <code>issuingDistributionPoint</code> CRL extensions.<a href="#appendix-B.1-1.10.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-B.1-1.11">
             <p id="appendix-B.1-1.11.1">Specified ordering and uniqueness rules for C509 CRLs: when bit 0 of <code>flags</code> is set, both <code>revokedCerts</code> and <code>removedFromCRLCerts</code> are sorted in strictly ascending order; an issuer appears in at most one <code>PerIssuerRevokedCerts</code> entry; a serial number appears at most once in an entry; and <code>removedFromCRLCerts</code> is permitted only in delta CRLs.  The CRL issuer ensures the ordering and uniqueness requirements; a receiver is not required to verify them and uses the first <code>PerIssuerRevokedCerts</code> entry that matches the certificate's issuer.<a href="#appendix-B.1-1.11.1" class="pilcrow">¶</a></p>

@@ -109,6 +109,7 @@ Table of Contents
          6.3.10.2.  Fields
        6.3.11. CRL Extensions
          6.3.11.1.  freshestCRL
+         6.3.11.2.  issuingDistributionPoint
        6.3.12. Per-Issuer Extensions
          6.3.12.1.  expiredCertsOnCRL
        6.3.13. CRL Entry Extensions
@@ -1005,8 +1006,9 @@ Table of Contents
 
    The crlExtensions field contains extensions for the CRL.  This
    document defines no new CRL-level extension; among the extensions
-   defined in [RFC5280], it carries only freshestCRL in this field (see
-   Section 6.3.11.1) and replaces several others with dedicated fields.
+   defined in [RFC5280], it carries only freshestCRL (Section 6.3.11.1)
+   and issuingDistributionPoint (Section 6.3.11.2) in this field and
+   replaces several others with dedicated fields.
 
    Table 3 lists X.509 CRL extensions and their equivalents.  A registry
    value in the Code column identifies the extension by its value in the
@@ -1017,79 +1019,82 @@ Table of Contents
    marked as not supported in this table MUST NOT be carried in either
    crlExtensions or PerIssuerRevokedCerts.extensions.
 
-    +====+==========================+==========+======================+
-    |Code| Extension                |Reference |Equivalent            |
-    +====+==========================+==========+======================+
-    |-   | authorityKeyIdentifier   |[RFC5280],|field                 |
-    |    |                          |Section   |authorityKeyIdentifier|
-    |    |                          |5.2.1     |(registry value 7)    |
-    +----+--------------------------+----------+----------------------+
-    |-   | issuerAltName            |[RFC5280],|Not supported         |
-    |    |                          |Section   |(registry value 25)   |
-    |    |                          |5.2.2     |                      |
-    +----+--------------------------+----------+----------------------+
-    |-   | cRLNumber                |[RFC5280],|field crlNumber       |
-    |    |                          |Section   |                      |
-    |    |                          |5.2.3     |                      |
-    +----+--------------------------+----------+----------------------+
-    |-   | deltaCRLIndicator        |[RFC5280],|field baseCrlNumber   |
-    |    |                          |Section   |                      |
-    |    |                          |5.2.4     |                      |
-    +----+--------------------------+----------+----------------------+
-    |-   | issuingDistributionPoint |[RFC5280],|Not supported; an     |
-    |    |                          |Section   |indirect CRL is       |
-    |    |                          |5.2.5     |represented by        |
-    |    |                          |          |authoritySubject and  |
-    |    |                          |          |the per-issuer issuer |
-    |    |                          |          |field (see below)     |
-    +----+--------------------------+----------+----------------------+
-    |29  | freshestCRL              |[RFC5280],|extension freshestCRL |
-    |    |                          |Section   |in crlExtensions      |
-    |    |                          |5.2.6     |(Section 6.3.11.1)    |
-    +----+--------------------------+----------+----------------------+
-    |-   | authorityInfoAccess      |[RFC5280],|Not supported         |
-    |    |                          |Section   |(registry value 9)    |
-    |    |                          |5.2.7     |                      |
-    +----+--------------------------+----------+----------------------+
-    |-   | orderedList              |OID       |bit 0 of flags        |
-    |    |                          |2.5.29.56 |(ascSerialNum); -     |
-    |    |                          |(ITU-T    |(ascRevDate)          |
-    |    |                          |X.509,    |                      |
-    |    |                          |Section   |                      |
-    |    |                          |9.5.2.5)  |                      |
-    +----+--------------------------+----------+----------------------+
-    |-   | toBeRevoked              |OID       |Not supported         |
-    |    |                          |2.5.29.58 |                      |
-    |    |                          |(ITU-T    |                      |
-    |    |                          |X.509,    |                      |
-    |    |                          |Section   |                      |
-    |    |                          |9.5.2.6)  |                      |
-    +----+--------------------------+----------+----------------------+
-    |-   | revokedGroups            |OID       |Not supported         |
-    |    |                          |2.5.29.59 |                      |
-    |    |                          |(ITU-T    |                      |
-    |    |                          |X.509,    |                      |
-    |    |                          |Section   |                      |
-    |    |                          |9.5.2.7)  |                      |
-    +----+--------------------------+----------+----------------------+
+   +=====+========================+==========+========================+
+   |Code |Extension               |Reference |Equivalent              |
+   +=====+========================+==========+========================+
+   |-    |authorityKeyIdentifier  |[RFC5280],|field                   |
+   |     |                        |Section   |authorityKeyIdentifier  |
+   |     |                        |5.2.1     |(registry value 7)      |
+   +-----+------------------------+----------+------------------------+
+   |-    |issuerAltName           |[RFC5280],|Not supported (registry |
+   |     |                        |Section   |value 25)               |
+   |     |                        |5.2.2     |                        |
+   +-----+------------------------+----------+------------------------+
+   |-    |cRLNumber               |[RFC5280],|field crlNumber         |
+   |     |                        |Section   |                        |
+   |     |                        |5.2.3     |                        |
+   +-----+------------------------+----------+------------------------+
+   |-    |deltaCRLIndicator       |[RFC5280],|field baseCrlNumber     |
+   |     |                        |Section   |                        |
+   |     |                        |5.2.4     |                        |
+   +-----+------------------------+----------+------------------------+
+   |TBD14|issuingDistributionPoint|[RFC5280],|extension               |
+   |(132)|                        |Section   |issuingDistributionPoint|
+   |     |                        |5.2.5     |in crlExtensions        |
+   |     |                        |          |(Section 6.3.11.2); an  |
+   |     |                        |          |indirect CRL is         |
+   |     |                        |          |represented by          |
+   |     |                        |          |authoritySubject and the|
+   |     |                        |          |per-issuer issuer field |
+   |     |                        |          |(see below)             |
+   +-----+------------------------+----------+------------------------+
+   |29   |freshestCRL             |[RFC5280],|extension freshestCRL in|
+   |     |                        |Section   |crlExtensions           |
+   |     |                        |5.2.6     |(Section 6.3.11.1)      |
+   +-----+------------------------+----------+------------------------+
+   |-    |authorityInfoAccess     |[RFC5280],|Not supported (registry |
+   |     |                        |Section   |value 9)                |
+   |     |                        |5.2.7     |                        |
+   +-----+------------------------+----------+------------------------+
+   |-    |orderedList             |OID       |bit 0 of flags          |
+   |     |                        |2.5.29.56 |(ascSerialNum); -       |
+   |     |                        |(ITU-T    |(ascRevDate)            |
+   |     |                        |X.509,    |                        |
+   |     |                        |Section   |                        |
+   |     |                        |9.5.2.5)  |                        |
+   +-----+------------------------+----------+------------------------+
+   |-    |toBeRevoked             |OID       |Not supported           |
+   |     |                        |2.5.29.58 |                        |
+   |     |                        |(ITU-T    |                        |
+   |     |                        |X.509,    |                        |
+   |     |                        |Section   |                        |
+   |     |                        |9.5.2.6)  |                        |
+   +-----+------------------------+----------+------------------------+
+   |-    |revokedGroups           |OID       |Not supported           |
+   |     |                        |2.5.29.59 |                        |
+   |     |                        |(ITU-T    |                        |
+   |     |                        |X.509,    |                        |
+   |     |                        |Section   |                        |
+   |     |                        |9.5.2.7)  |                        |
+   +-----+------------------------+----------+------------------------+
 
-               Table 3: CRL extensions and their equivalents
+              Table 3: CRL extensions and their equivalents
 
    The authorityKeyIdentifier, cRLNumber, and deltaCRLIndicator
    extensions are replaced by the authorityKeyIdentifier, crlNumber, and
    baseCrlNumber fields, respectively, and MUST NOT also be carried in
    crlExtensions or PerIssuerRevokedCerts.extensions.
 
-   The issuingDistributionPoint extension is not supported.  Its
-   indirectCRL function is represented structurally: authoritySubject
-   identifies the CRL issuer, and each PerIssuerRevokedCerts entry
-   identifies the issuer of the certificates it covers (Section 6.3.10);
-   a per-issuer issuer different from the CRL's authoritySubject
-   indicates an indirect CRL.  The other functions of
-   issuingDistributionPoint -- restricting a CRL to a distribution
-   point, to end-entity or CA certificates, or to a subset of reason
-   codes ([RFC5280], Section 5.2.5) -- have no equivalent.  A C509 CRL
-   MUST NOT be used to represent a CRL with such restrictions.
+   The issuingDistributionPoint extension is carried in crlExtensions
+   (Section 6.3.11.2), without its indirectCRL and
+   onlyContainsAttributeCerts fields.  The indirectCRL function is
+   represented structurally: authoritySubject identifies the CRL issuer,
+   and each PerIssuerRevokedCerts entry identifies the issuer of the
+   certificates it covers (Section 6.3.10); a per-issuer issuer
+   different from the CRL's authoritySubject indicates an indirect CRL.
+   Restricting a CRL to attribute certificates
+   (onlyContainsAttributeCerts, [RFC5280], Section 5.2.5) has no
+   equivalent, and a C509 CRL MUST NOT be used to represent such a CRL.
 
    The issuerAltName and authorityInfoAccess CRL extensions are not
    supported and MUST NOT be carried in crlExtensions or
@@ -1100,10 +1105,11 @@ Table of Contents
 
    The freshestCRL extension identifies how delta CRL information for
    this full CRL is obtained.  Among the extensions defined in
-   [RFC5280], it is the only CRL-level extension that this document
-   carries in crlExtensions; the others are replaced by dedicated fields
-   or are not supported (Table 3).  The extension identifier is the
-   "C509 Extensions" registry value 29.
+   [RFC5280], it and issuingDistributionPoint (Section 6.3.11.2) are the
+   only CRL-level extensions that this document carries in
+   crlExtensions; the others are replaced by dedicated fields or are not
+   supported (Table 3).  The extension identifier is the "C509
+   Extensions" registry value 29.
 
    The extension MUST be encoded as a non-critical extension, i.e.,
    extensionID MUST be 29 and MUST NOT be -29, and it MUST NOT appear in
@@ -1116,6 +1122,38 @@ Table of Contents
    single full name MAY also be used.  Each distribution point name
    identifies a location at which a delta CRL with the same scope as
    this CRL can be obtained.
+
+6.3.11.2.  issuingDistributionPoint
+
+   The issuingDistributionPoint extension identifies the CRL
+   distribution point and scope for this CRL ([RFC5280], Section 5.2.5).
+   The extension identifier is the "C509 Extensions" registry value
+   TBD14 (132).  As required by [RFC5280], Section 5.2.5, the extension
+   MUST be encoded as a critical extension.  It is a CRL-level extension
+   and MUST NOT appear in PerIssuerRevokedCerts.extensions.  The fields
+   have the meaning defined in [RFC5280], Section 5.2.5; the indirectCRL
+   and onlyContainsAttributeCerts fields of [RFC5280] are not carried
+   (see Section 6.3.11).  distributionPoint is null when no distribution
+   point name is given.  onlySomeReasons is null when the CRL covers all
+   reasons.  The extension MUST NOT be included if distributionPoint and
+   onlySomeReasons are both null and onlyContainsUserCerts and
+   onlyContainsCACerts are both false.  A relying party processes this
+   extension as specified in [RFC5280], Section 6.3.3.
+
+   The extension value MUST be encoded as follows.
+
+   IssuingDistributionPoint = [
+     distributionPoint     : tstr / null,
+     ; at most one of onlyContainsUserCerts and onlyContainsCACerts
+     ; is true
+     onlyContainsUserCerts : bool,
+     onlyContainsCACerts   : bool,
+     onlySomeReasons       : ReasonFlags / null,
+   ]
+
+   ; ReasonFlags is encoded in the same way as KeyUsage in C509
+   ; certificates
+   ReasonFlags = int
 
 6.3.12.  Per-Issuer Extensions
 
@@ -2597,6 +2635,14 @@ Table of Contents
    |       | DER:             06 09 2B 06 01 05 05 07 30 01 0A        |
    |       | Comments:        draft-ietf-stir-certificates-ocsp       |
    |       | extensionValue:  TNQuery                                 |
+   |       | Reference:       [[this document]]                       |
+   +-------+----------------------------------------------------------+
+   | TBD14 | Name:            Issuing Distribution Point              |
+   | (132) | Identifiers:     id-ce-issuingDistributionPoint          |
+   |       | OID:             2.5.29.28                               |
+   |       | DER:             06 03 55 1D 1C                          |
+   |       | Comments:        RFC 5280                                |
+   |       | extensionValue:  IssuingDistributionPoint                |
    |       | Reference:       [[this document]]                       |
    +-------+----------------------------------------------------------+
 
@@ -6345,8 +6391,8 @@ B.1.  Version -01 to -02
       that cannot be processed causes the whole CRL, OCSP request, or
       OCSP response to be rejected.  Listed for each X.509 CRL and CRL
       entry extension whether it is represented by a field, carried as
-      an extension, or not supported, and added the freshestCRL CRL
-      extension.
+      an extension, or not supported, and added the freshestCRL and
+      issuingDistributionPoint CRL extensions.
 
    *  Specified ordering and uniqueness rules for C509 CRLs: when bit 0
       of flags is set, both revokedCerts and removedFromCRLCerts are
