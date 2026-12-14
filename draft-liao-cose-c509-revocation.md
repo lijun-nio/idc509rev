@@ -71,6 +71,7 @@ normative:
   IANA.tls-extensiontype-values:
 
 informative:
+  I-D.liao-cose-c509-additions:
   RFC3280:
   RFC7228:
   RFC7252:
@@ -232,7 +233,7 @@ The CDDL definitions in this document are split into three files: `c509common.cd
 
 `IntExtensions` is the instantiation of `Extensions` from {{I-D.ietf-cose-cbor-encoded-cert}} where all embedded `Extension` entries are `IntExtension` entries.  An `IntExtensions` field with no extensions is encoded as an empty array.
 
-This document supports only the integer form of `extensionID`.  The unwrapped CBOR OID form of `extensionID` that C509 certificates permit ({{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.10}}) is not supported for C509 CRLs or C509 OCSP messages.  An extension can be carried only if it has an integer identifier and a value encoding applicable to CRLs or OCSP.  The identifier is not limited to registered values; values in the Private Use and Future Use ranges of the "C509 Extensions" registry may also be used.
+This document supports only the integer form of `extensionID`.  The unwrapped CBOR OID form of `extensionID` that C509 certificates permit ({{I-D.ietf-cose-cbor-encoded-cert, Section 3.1.10}}) is not supported for C509 CRLs or C509 OCSP messages.  An extension can be carried only if it has an integer identifier and a value encoding applicable to CRLs or OCSP.  The identifier is not limited to values registered at the time of writing; values in the Private Use range, and values that later specifications assign from the Future Use range of the "C509 Extensions" registry (e.g., the PEN-scoped identifiers defined in {{I-D.liao-cose-c509-additions}}), may also be used.
 
 Within one `IntExtensions` value, the absolute value of each `extensionID` MUST be unique.  That is, the same extension MUST NOT appear more than once in one `IntExtensions` value, irrespective of its criticality.  A receiver MUST reject an `IntExtensions` value that violates this rule.
 
