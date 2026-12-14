@@ -462,7 +462,7 @@ Each `PerIssuerRevokedCerts` entry describes revoked certificates for one issuer
 
 ### CRL Extensions
 
-The `crlExtensions` field contains extensions for the CRL.  This document defines no new CRL-level extension; among the extensions defined in {{RFC5280}}, it carries only `freshestCRL` in this field (see {{ext-freshest-crl}}) and replaces several others with dedicated fields.
+The `crlExtensions` field contains extensions for the CRL.  This document defines no new CRL-level extension; among the extensions defined in {{RFC5280}}, it carries only `freshestCRL` ({{ext-freshest-crl}}) and `issuingDistributionPoint` ({{ext-issuing-dp}}) in this field and replaces several others with dedicated fields.
 
 {{tab-crlExt}} lists X.509 CRL extensions and their equivalents.  A registry value in the Code column identifies the extension by its value in the "C509 Extensions" registry; such an extension MAY appear in `crlExtensions` with that value, subject to the rules below.  A dash indicates that the extension is represented by a dedicated field or is not supported.  Extensions represented by dedicated fields or marked as not supported in this table MUST NOT be carried in either `crlExtensions` or `PerIssuerRevokedCerts.extensions`.
 
@@ -472,7 +472,7 @@ The `crlExtensions` field contains extensions for the CRL.  This document define
 | -    | issuerAltName            | {{RFC5280, Section 5.2.2}}  | Not supported (registry value 25) |
 | -    | cRLNumber                | {{RFC5280, Section 5.2.3}}  | field `crlNumber` |
 | -    | deltaCRLIndicator        | {{RFC5280, Section 5.2.4}}  | field `baseCrlNumber` |
-| -    | issuingDistributionPoint | {{RFC5280, Section 5.2.5}}  | Not supported; an indirect CRL is represented by `authoritySubject` and the per-issuer `issuer` field (see below) |
+| TBD14 (132) | issuingDistributionPoint | {{RFC5280, Section 5.2.5}}  | extension `issuingDistributionPoint` in `crlExtensions` ({{ext-issuing-dp}}); an indirect CRL is represented by `authoritySubject` and the per-issuer `issuer` field (see below) |
 | 29   | freshestCRL              | {{RFC5280, Section 5.2.6}}  | extension `freshestCRL` in `crlExtensions` ({{ext-freshest-crl}}) |
 | -    | authorityInfoAccess      | {{RFC5280, Section 5.2.7}}  | Not supported (registry value 9) |
 | -    | orderedList              | OID 2.5.29.56 (ITU-T X.509, Section 9.5.2.5) | bit 0 of `flags` (ascSerialNum); - (ascRevDate) |
@@ -482,15 +482,37 @@ The `crlExtensions` field contains extensions for the CRL.  This document define
 
 The `authorityKeyIdentifier`, `cRLNumber`, and `deltaCRLIndicator` extensions are replaced by the `authorityKeyIdentifier`, `crlNumber`, and `baseCrlNumber` fields, respectively, and MUST NOT also be carried in `crlExtensions` or `PerIssuerRevokedCerts.extensions`.
 
-The `issuingDistributionPoint` extension is not supported.  Its `indirectCRL` function is represented structurally: `authoritySubject` identifies the CRL issuer, and each `PerIssuerRevokedCerts` entry identifies the issuer of the certificates it covers ({{revoked-certs-list}}); a per-issuer `issuer` different from the CRL's `authoritySubject` indicates an indirect CRL.  The other functions of `issuingDistributionPoint` -- restricting a CRL to a distribution point, to end-entity or CA certificates, or to a subset of reason codes ({{RFC5280, Section 5.2.5}}) -- have no equivalent.  A C509 CRL MUST NOT be used to represent a CRL with such restrictions.
+The `issuingDistributionPoint` extension is carried in `crlExtensions` ({{ext-issuing-dp}}), without its `indirectCRL` and `onlyContainsAttributeCerts` fields.  The `indirectCRL` function is represented structurally: `authoritySubject` identifies the CRL issuer, and each `PerIssuerRevokedCerts` entry identifies the issuer of the certificates it covers ({{revoked-certs-list}}); a per-issuer `issuer` different from the CRL's `authoritySubject` indicates an indirect CRL.  Restricting a CRL to attribute certificates (`onlyContainsAttributeCerts`, {{RFC5280, Section 5.2.5}}) has no equivalent, and a C509 CRL MUST NOT be used to represent such a CRL.
 
 The `issuerAltName` and `authorityInfoAccess` CRL extensions are not supported and MUST NOT be carried in `crlExtensions` or `PerIssuerRevokedCerts.extensions`; the corresponding "C509 Extensions" registry values 25 and 9 are not used in CRLs.
 
 #### freshestCRL {#ext-freshest-crl}
 
-The `freshestCRL` extension identifies how delta CRL information for this full CRL is obtained.  Among the extensions defined in {{RFC5280}}, it is the only CRL-level extension that this document carries in `crlExtensions`; the others are replaced by dedicated fields or are not supported ({{tab-crlExt}}).  The extension identifier is the "C509 Extensions" registry value 29.
+The `freshestCRL` extension identifies how delta CRL information for this full CRL is obtained.  Among the extensions defined in {{RFC5280}}, it and `issuingDistributionPoint` ({{ext-issuing-dp}}) are the only CRL-level extensions that this document carries in `crlExtensions`; the others are replaced by dedicated fields or are not supported ({{tab-crlExt}}).  The extension identifier is the "C509 Extensions" registry value 29.
 
 The extension MUST be encoded as a non-critical extension, i.e., `extensionID` MUST be 29 and MUST NOT be -29, and it MUST NOT appear in a delta CRL ({{RFC5280, Section 5.2.6}}).  The extension value is the `FreshestCRL` value defined for C509 certificates ({{I-D.ietf-cose-cbor-encoded-cert, Section 3.3}}), with the following restriction: in each `DistributionPointName`, the `reasons` and `cRLIssuer` fields MUST be `null`, because only the `fullName` field is meaningful in a CRL ({{RFC5280, Section 5.2.6}}).  The text-string shorthand for a single full name MAY also be used.  Each distribution point name identifies a location at which a delta CRL with the same scope as this CRL can be obtained.
+
+#### issuingDistributionPoint {#ext-issuing-dp}
+
+The `issuingDistributionPoint` extension identifies the CRL distribution point and scope for this CRL ({{RFC5280, Section 5.2.5}}).  The extension identifier is the "C509 Extensions" registry value TBD14 (132).  As required by {{RFC5280, Section 5.2.5}}, the extension MUST be encoded as a critical extension.  It is a CRL-level extension and MUST NOT appear in `PerIssuerRevokedCerts.extensions`.  The fields have the meaning defined in {{RFC5280, Section 5.2.5}}; the `indirectCRL` and `onlyContainsAttributeCerts` fields of {{RFC5280}} are not carried (see {{crl-extensions}}).  `distributionPoint` is `null` when no distribution point name is given.  `onlySomeReasons` is `null` when the CRL covers all reasons.  A relying party processes this extension as specified in {{RFC5280, Section 6.3.3}}.
+
+The extension value MUST be encoded as follows.
+
+~~~~~~~~~~~ cddl
+IssuingDistributionPoint = [
+  distributionPoint     : tstr / null,
+  ; at most one of onlyContainsUserCerts and onlyContainsCACerts
+  ; is true
+  onlyContainsUserCerts : bool,
+  onlyContainsCACerts   : bool,
+  onlySomeReasons       : ReasonFlags / null,
+]
+
+; ReasonFlags is encoded in the same way as KeyUsage in C509
+; certificates
+ReasonFlags = int
+~~~~~~~~~~~
+{: sourcecode-name="c509crl.cddl"}
 
 ### Per-Issuer Extensions
 
@@ -1254,6 +1276,14 @@ IANA is requested to assign the new values shown in {{tab-extensions-iana}} in t
 |       | DER:             06 09 2B 06 01 05 05 07 30 01 0A        |
 |       | Comments:        draft-ietf-stir-certificates-ocsp       |
 |       | extensionValue:  TNQuery                                 |
+|       | Reference:       [[this document]]                       |
++-------+----------------------------------------------------------+
+| TBD14 | Name:            Issuing Distribution Point              |
+| (132) | Identifiers:     id-ce-issuingDistributionPoint          |
+|       | OID:             2.5.29.28                               |
+|       | DER:             06 03 55 1D 1C                          |
+|       | Comments:        RFC 5280                                |
+|       | extensionValue:  IssuingDistributionPoint                |
 |       | Reference:       [[this document]]                       |
 +-------+----------------------------------------------------------+
 ~~~
@@ -4918,7 +4948,7 @@ Annotated hex
 
 * Increased the maximum length of the OCSP nonce from 32 to 128 bytes, aligned with {{RFC9654}}.
 
-* Specified rules for extensions: only the integer form of `extensionID` is supported, an extension appears at most once in one `IntExtensions` value, an occurrence at a lower level takes precedence over one at a higher level, and a critical extension that cannot be processed causes the whole CRL, OCSP request, or OCSP response to be rejected.  Listed for each X.509 CRL and CRL entry extension whether it is represented by a field, carried as an extension, or not supported, and added the `freshestCRL` CRL extension.
+* Specified rules for extensions: only the integer form of `extensionID` is supported, an extension appears at most once in one `IntExtensions` value, an occurrence at a lower level takes precedence over one at a higher level, and a critical extension that cannot be processed causes the whole CRL, OCSP request, or OCSP response to be rejected.  Listed for each X.509 CRL and CRL entry extension whether it is represented by a field, carried as an extension, or not supported, and added the `freshestCRL` and `issuingDistributionPoint` CRL extensions.
 
 * Specified ordering and uniqueness rules for C509 CRLs: when bit 0 of `flags` is set, both `revokedCerts` and `removedFromCRLCerts` are sorted in strictly ascending order; an issuer appears in at most one `PerIssuerRevokedCerts` entry; a serial number appears at most once in an entry; and `removedFromCRLCerts` is permitted only in delta CRLs.  The CRL issuer ensures the ordering and uniqueness requirements; a receiver is not required to verify them and uses the first `PerIssuerRevokedCerts` entry that matches the certificate's issuer.
 
