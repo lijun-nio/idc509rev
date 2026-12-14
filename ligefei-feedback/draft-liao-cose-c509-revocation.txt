@@ -5,12 +5,12 @@
 COSE Working Group                                               L. Liao
 Internet-Draft                                                  NIO Inc.
 Intended status: Standards Track                               M. Tiloca
-Expires: 12 June 2027                                         J. Höglund
+Expires: 17 June 2027                                         J. Höglund
                                                               R. Höglund
                                                                  RISE AB
                                                                  S. Raza
                                                    University of Glasgow
-                                                         9 December 2026
+                                                        14 December 2026
 
 
              CBOR Encoded Certificate Revocation Management
@@ -68,7 +68,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 12 June 2027.
+   This Internet-Draft will expire on 17 June 2027.
 
 Copyright Notice
 
@@ -112,6 +112,7 @@ Table of Contents
        6.3.12. Per-Issuer Extensions
          6.3.12.1.  expiredCertsOnCRL
        6.3.13. CRL Entry Extensions
+         6.3.13.1.  Revocation Date
        6.3.14. signatureValue
      6.4.  PEM Representation
    7.  C509 OCSP
@@ -302,8 +303,9 @@ Table of Contents
 
    *  *C509 OCSP* -- a CBOR encoding of OCSP requests and responses
       ([RFC6960]).  The encoding compresses common fields while
-      preserving semantic equivalence.  Three key improvements are made
-      over [RFC6960]:
+      preserving semantic equivalence, except for the meaning of the
+      revocation time (Section 6.3.13.1).  Three key improvements are
+      made over [RFC6960]:
 
       -  The signature in signed requests and responses is computed over
          a wider set of fields than in [RFC6960], including the
@@ -355,8 +357,9 @@ Table of Contents
    *  *X.509 CRLs and OCSP* ([RFC5280], [RFC6960]) provide the baseline
       revocation mechanisms, but their DER encodings are not compact
       enough for constrained deployments and are not certificate-type
-      agnostic.  This document keeps their semantics while defining CBOR
-      encodings that are smaller and easier to process.
+      agnostic.  This document keeps their semantics, except for the
+      meaning of the revocation date (Section 6.3.13.1), while defining
+      CBOR encodings that are smaller and easier to process.
 
    *  *OCSP stapling* ([RFC6066], [RFC9846]) reduces client latency by
       having the server provide a fresh OCSP response, but it does not
@@ -497,9 +500,11 @@ Table of Contents
    ([I-D.ietf-cose-cbor-encoded-cert], Section 3.1.10) is not supported
    for C509 CRLs or C509 OCSP messages.  An extension can be carried
    only if it has an integer identifier and a value encoding applicable
-   to CRLs or OCSP.  The identifier is not limited to registered values;
-   values in the Private Use and Future Use ranges of the "C509
-   Extensions" registry may also be used.
+   to CRLs or OCSP.  The identifier is not limited to values registered
+   at the time of writing; values in the Private Use range, and values
+   that later specifications assign from the Future Use range of the
+   "C509 Extensions" registry (e.g., the PEN-scoped identifiers defined
+   in [I-D.liao-cose-c509-additions]), may also be used.
 
    Within one IntExtensions value, the absolute value of each
    extensionID MUST be unique.  That is, the same extension MUST NOT
@@ -551,7 +556,8 @@ Table of Contents
    over the CBOR Sequence [RFC8742] TBSCertList; no ASN.1 encoding is
    involved.  A C509 CRL preserves the semantics of the corresponding
    DER-encoded X.509 CRL for the subset of RFC 5280 structures supported
-   by this document.
+   by this document, except that the revocation date has the meaning
+   defined in Section 6.3.13.1.
 
    A C509 CRL is not wire-format-compatible with a DER-encoded X.509
    CRL.  The two formats cannot be mechanically converted to or from
@@ -865,8 +871,12 @@ Table of Contents
    (authoritySubject when issuer is null, otherwise issuer), MUST NOT
    appear in more than one PerIssuerRevokedCerts entry.  Within an
    entry, a serial number MUST NOT appear more than once in revokedCerts
-   or removedFromCRLCerts, or appear in both fields.  A receiver MUST
-   reject a CRL that violates these requirements.
+   or removedFromCRLCerts, or appear in both fields.  A receiver is not
+   required to verify these requirements.  When looking up a
+   certificate, a receiver uses the first PerIssuerRevokedCerts entry
+   whose effective issuer matches the certificate's issuer.  If a serial
+   number appears more than once in revokedCerts or removedFromCRLCerts,
+   or in both, the result of a lookup is undefined.
 
    Each PerIssuerRevokedCerts entry describes revoked certificates for
    one issuer using the following fields:
@@ -1167,11 +1177,11 @@ Table of Contents
    |      |                     | Section      |                       |
    |      |                     | 9.6.2.2      |                       |
    +------+---------------------+--------------+-----------------------+
-   | -    | invalidityDate      | [RFC5280],   | Not supported; used   |
-   |      |                     | Section      | as the revocation     |
-   |      |                     | 5.3.2 /      | date when it precedes |
-   |      |                     | ITU-T        | the revocation date   |
-   |      |                     | X.509,       | (see below)           |
+   | -    | invalidityDate      | [RFC5280],   | Not supported;        |
+   |      |                     | Section      | reflected in the      |
+   |      |                     | 5.3.2 /      | revocation date       |
+   |      |                     | ITU-T        | (Section 6.3.13.1)    |
+   |      |                     | X.509,       |                       |
    |      |                     | Section      |                       |
    |      |                     | 9.6.2.3      |                       |
    +------+---------------------+--------------+-----------------------+
@@ -1192,16 +1202,46 @@ Table of Contents
    the per-issuer grouping (Section 6.3.10).  The holdInstructionCode
    extension is not supported.  The invalidityDate extension is not
    carried separately because a revokedCerts entry carries a single
-   date; its value is folded into the revocation date as follows.
+   date; its information is reflected in the revocation date
+   (Section 6.3.13.1).
 
-   When an X.509 CRL entry carries an invalidityDate that precedes its
-   revocationDate, the invalidityDate MUST be used as the revocation
-   date in the corresponding C509 CRL entry.  The same rule applies when
-   translating an OCSP revoked status carrying an invalidityDate: use
-   the earlier date as revocationTime.  A C509 issuer or OCSP responder
-   that knows an invalidity date earlier than the date on which it
-   processed the revocation MUST use the invalidity date as the
-   revocation date.
+6.3.13.1.  Revocation Date
+
+   The revocation date of a revokedCerts entry and the revocationTime of
+   a C509 OCSP RevokedInfo (Section 7.8.2.11) have the same meaning: the
+   time from which the certificate is to be considered revoked.  If the
+   issuer knows the date on which it is known or suspected that the
+   private key was compromised or that the certificate otherwise became
+   invalid (the invalidity date, [RFC5280], Section 5.3.2), and that
+   date precedes the date on which the issuer processed the revocation,
+   the revocation date is the invalidity date; otherwise, it is the date
+   on which the issuer processed the revocation.  This differs from
+   [RFC5280] and [RFC6960], where revocationDate and revocationTime are
+   the date on which the revocation was processed and the invalidity
+   date is carried separately in the invalidityDate extension.
+
+   Accordingly, a C509 CRL issuer or OCSP responder that knows an
+   invalidity date earlier than the date on which it processed the
+   revocation MUST use the invalidity date as the revocation date.  When
+   an X.509 CRL entry carrying an invalidityDate that precedes its
+   revocationDate is translated into a C509 CRL entry, the
+   invalidityDate MUST be used as the revocation date; likewise, when an
+   OCSP revoked status carrying an invalidityDate that precedes its
+   revocationTime is translated, the invalidityDate MUST be used as
+   revocationTime.  Because the date on which the revocation was
+   processed is not retained, this translation is not reversible: a
+   revocation date obtained from a C509 CRL or C509 OCSP response may be
+   earlier than the revocationDate or revocationTime of the original
+   X.509 structure.
+
+   Unlike the revocationDate of [RFC5280], Section 5.3.2, the revocation
+   date of a certificate first listed in a C509 CRL may precede the
+   thisUpdate of earlier C509 CRLs and OCSP responses, which reported
+   the certificate as not revoked at that time.  A relying party that
+   re-evaluates an earlier decision, e.g., whether a signature created
+   before the revocation was published is valid, needs to use the
+   revocation date from current revocation information rather than the
+   status reported earlier.
 
 6.3.14.  signatureValue
 
@@ -1930,9 +1970,10 @@ Table of Contents
       identified by issuerCertHash.
 
    *  RevokedInfo: revoked -- an array carrying revocationTime and
-      revocationReason.  The revocationReason field is encoded as
-      specified in Section 6.3.9.  When the revocation reason is not
-      known, revocationReason MUST be set to 0 (unspecified).
+      revocationReason.  The revocationTime field has the meaning
+      defined in Section 6.3.13.1.  The revocationReason field is
+      encoded as specified in Section 6.3.9.  When the revocation reason
+      is not known, revocationReason MUST be set to 0 (unspecified).
 
    The integer values are chosen to align with the ASN.1 IMPLICIT tag
    numbers of CertStatus in [RFC6960]: good uses ASN.1 tag 0 and unknown
@@ -2024,7 +2065,8 @@ Table of Contents
    reasonCode, which corresponds to the revocationReason field of
    RevokedInfo (Section 7.8.2.11).  The invalidityDate and the other CRL
    entry extensions are not supported as single response extensions, and
-   a responder MUST NOT include them.
+   a responder MUST NOT include them; the invalidity date is reflected
+   in revocationTime (Section 6.3.13.1).
 
    This document defines the following extension values:
 
@@ -2417,10 +2459,11 @@ Table of Contents
       (Section 6.3.4).
 
    Implementations MUST reject a CRL in which the length of revokedCerts
-   or removedFromCRLCerts is not a multiple of the entry length.  If bit
-   0 of flags is set, implementations MUST verify that the entries in
-   each list are sorted in strictly ascending order; otherwise a binary
-   search could miss a revoked certificate.
+   or removedFromCRLCerts is not a multiple of the entry length.  A
+   receiver is not required to verify that the entries are sorted when
+   bit 0 of flags is set; if they are not, a binary search can miss a
+   listed certificate.  The CRL issuer MUST ensure the ordering and
+   uniqueness requirements of Section 6.3.10.
 
 9.6.  Parsing and Denial of Service
 
@@ -2922,6 +2965,13 @@ Table of Contents
               Hash Standard (SHS)", FIPS PUB 180-4,
               DOI 10.6028/NIST.FIPS.180-4, August 2015,
               <https://doi.org/10.6028/NIST.FIPS.180-4>.
+
+   [I-D.liao-cose-c509-additions]
+              Liao, L., "Additions to C509 Structures", Work in
+              Progress, Internet-Draft, draft-liao-cose-c509-additions-
+              00, 17 September 2026,
+              <https://datatracker.ietf.org/doc/html/draft-liao-cose-
+              c509-additions-00>.
 
    [POSIX]    "IEEE Standard for Information Technology--Portable
               Operating System Interface (POSIX(TM)) Base
@@ -6303,11 +6353,18 @@ B.1.  Version -01 to -02
       sorted in strictly ascending order; an issuer appears in at most
       one PerIssuerRevokedCerts entry; a serial number appears at most
       once in an entry; and removedFromCRLCerts is permitted only in
-      delta CRLs.
+      delta CRLs.  The CRL issuer ensures the ordering and uniqueness
+      requirements; a receiver is not required to verify them and uses
+      the first PerIssuerRevokedCerts entry that matches the
+      certificate's issuer.
 
-   *  Specified that an invalidityDate preceding the revocation date is
-      used as the revocation date, since the invalidityDate extension is
-      not supported.
+   *  Defined the revocation date in C509 CRLs and the revocationTime in
+      C509 OCSP responses as the time from which the certificate is to
+      be considered revoked: the invalidity date when it is known and
+      precedes the date on which the revocation was processed, otherwise
+      the processing date.  This differs from [RFC5280] and [RFC6960];
+      the invalidityDate extension is not supported, and translating
+      X.509 revocation information is therefore not reversible.
 
    *  Removed the request to register PEM labels in the "Textual
       Encoding Label" registry.
