@@ -419,7 +419,7 @@ The `revokedCertsList` field is either a CBOR array of one or more `PerIssuerRev
 
 Since each `PerIssuerRevokedCerts` entry identifies its issuer by a `NameVariant` ({{name-variant}}), a single C509 CRL may contain entries for certificates of different types.  For example, a CRL may contain one `PerIssuerRevokedCerts` entry for C509 certificates and one for X.509 certificates.  All certificates covered by one `PerIssuerRevokedCerts` entry are of the type indicated by the `type` of its `issuer`, or of `authoritySubject` if `issuer` is `null`; certificates of different types are listed in separate entries.
 
-A given issuer, identified by the effective `NameVariant` (`authoritySubject` when `issuer` is `null`, otherwise `issuer`), MUST NOT appear in more than one `PerIssuerRevokedCerts` entry.  Within an entry, a serial number MUST NOT appear more than once in `revokedCerts` or `removedFromCRLCerts`, or appear in both fields.  A receiver MUST reject a CRL that violates these requirements.
+A given issuer, identified by the effective `NameVariant` (`authoritySubject` when `issuer` is `null`, otherwise `issuer`), MUST NOT appear in more than one `PerIssuerRevokedCerts` entry.  Within an entry, a serial number MUST NOT appear more than once in `revokedCerts` or `removedFromCRLCerts`, or appear in both fields.  A receiver is not required to verify these requirements.  When looking up a certificate, a receiver uses the first `PerIssuerRevokedCerts` entry whose effective issuer matches the certificate's issuer.  If a serial number appears more than once in `revokedCerts` or `removedFromCRLCerts`, or in both, the result of a lookup is undefined.
 
 Each `PerIssuerRevokedCerts` entry describes revoked certificates for one issuer using the following fields:
 
@@ -1149,7 +1149,7 @@ A relying party MUST NOT use a CRL after `thisUpdate + nextUpdate`, SHOULD rejec
 - When bit 1 of `flags` is not set, no reason code is available, and the reason MUST be treated as `unspecified`.
 - The issuer MUST be compared in the representation that matches the certificate type, as indicated by the `type` of the `NameVariant` ({{name-variant}}).
 
-Implementations MUST reject a CRL in which the length of `revokedCerts` or `removedFromCRLCerts` is not a multiple of the entry length.  If bit 0 of `flags` is set, implementations MUST verify that the entries in each list are sorted in strictly ascending order; otherwise a binary search could miss a revoked certificate.
+Implementations MUST reject a CRL in which the length of `revokedCerts` or `removedFromCRLCerts` is not a multiple of the entry length.  A receiver is not required to verify that the entries are sorted when bit 0 of `flags` is set; if they are not, a binary search can miss a listed certificate.  The CRL issuer MUST ensure the ordering and uniqueness requirements of {{revoked-certs-list}}.
 
 ## Parsing and Denial of Service {#sec-parsing}
 
@@ -4920,7 +4920,7 @@ Annotated hex
 
 * Specified rules for extensions: only the integer form of `extensionID` is supported, an extension appears at most once in one `IntExtensions` value, an occurrence at a lower level takes precedence over one at a higher level, and a critical extension that cannot be processed causes the whole CRL, OCSP request, or OCSP response to be rejected.  Listed for each X.509 CRL and CRL entry extension whether it is represented by a field, carried as an extension, or not supported, and added the `freshestCRL` CRL extension.
 
-* Specified ordering and uniqueness rules for C509 CRLs: when bit 0 of `flags` is set, both `revokedCerts` and `removedFromCRLCerts` are sorted in strictly ascending order; an issuer appears in at most one `PerIssuerRevokedCerts` entry; a serial number appears at most once in an entry; and `removedFromCRLCerts` is permitted only in delta CRLs.
+* Specified ordering and uniqueness rules for C509 CRLs: when bit 0 of `flags` is set, both `revokedCerts` and `removedFromCRLCerts` are sorted in strictly ascending order; an issuer appears in at most one `PerIssuerRevokedCerts` entry; a serial number appears at most once in an entry; and `removedFromCRLCerts` is permitted only in delta CRLs.  The CRL issuer ensures the ordering and uniqueness requirements; a receiver is not required to verify them and uses the first `PerIssuerRevokedCerts` entry that matches the certificate's issuer.
 
 * Defined the revocation date in C509 CRLs and the `revocationTime` in C509 OCSP responses as the time from which the certificate is to be considered revoked: the invalidity date when it is known and precedes the date on which the revocation was processed, otherwise the processing date.  This differs from {{RFC5280}} and {{RFC6960}}; the `invalidityDate` extension is not supported, and translating X.509 revocation information is therefore not reversible.
 
