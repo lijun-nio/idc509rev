@@ -151,7 +151,7 @@ This document specifies:
 
    - Define dedicated fields for the common extensions to simplify the encoding: `crlNumber`, `authorityKeyIdentifier`, `deltaCRLIndicator`.
 
-- **C509 OCSP** -- a CBOR encoding of OCSP requests and responses ({{RFC6960}}).  The encoding compresses common fields while preserving semantic equivalence.  Three key improvements are made over {{RFC6960}}:
+- **C509 OCSP** -- a CBOR encoding of OCSP requests and responses ({{RFC6960}}).  The encoding compresses common fields while preserving semantic equivalence, except for the meaning of the revocation time ({{revocation-date}}).  Three key improvements are made over {{RFC6960}}:
 
    - The signature in signed requests and responses is computed over a wider set of fields than in {{RFC6960}}, including the signature algorithm and the certificate chain, preventing algorithm-substitution and certificate-chain substitution attacks.
 
@@ -171,7 +171,7 @@ C509 CRL and C509 OCSP are designed to be compatible with certificate profiles f
 
 This section considers both widely deployed certificate-status mechanisms and closely related prior work for constrained environments.  Several such mechanisms can be used to check certificate status, but none of them replaces the work in this document.
 
-- **X.509 CRLs and OCSP** ({{RFC5280}}, {{RFC6960}}) provide the baseline revocation mechanisms, but their DER encodings are not compact enough for constrained deployments and are not certificate-type agnostic.  This document keeps their semantics while defining CBOR encodings that are smaller and easier to process.
+- **X.509 CRLs and OCSP** ({{RFC5280}}, {{RFC6960}}) provide the baseline revocation mechanisms, but their DER encodings are not compact enough for constrained deployments and are not certificate-type agnostic.  This document keeps their semantics, except for the meaning of the revocation date ({{revocation-date}}), while defining CBOR encodings that are smaller and easier to process.
 
 - **OCSP stapling** ({{RFC6066}}, {{RFC9846}}) reduces client latency by having the server provide a fresh OCSP response, but it does not define a revocation status format of its own.  It still depends on the underlying OCSP message structure, so it cannot replace a compact, standalone status representation.
 
@@ -248,7 +248,7 @@ Time fields are encoded as unwrapped CBOR epoch-based date/time (`~time`).  The 
 
 ## Overview
 
-A C509 CRL is a natively signed CBOR {{RFC8949}} encoding of an X.509 v2 CRL as defined in {{RFC5280, Section 5}}.  The signature is computed over the CBOR Sequence {{RFC8742}} `TBSCertList`; no ASN.1 encoding is involved.  A C509 CRL preserves the semantics of the corresponding DER-encoded X.509 CRL for the subset of RFC 5280 structures supported by this document.
+A C509 CRL is a natively signed CBOR {{RFC8949}} encoding of an X.509 v2 CRL as defined in {{RFC5280, Section 5}}.  The signature is computed over the CBOR Sequence {{RFC8742}} `TBSCertList`; no ASN.1 encoding is involved.  A C509 CRL preserves the semantics of the corresponding DER-encoded X.509 CRL for the subset of RFC 5280 structures supported by this document, except that the revocation date has the meaning defined in {{revocation-date}}.
 
 A C509 CRL is not wire-format-compatible with a DER-encoded X.509 CRL.  The two formats cannot be mechanically converted to or from each other without semantic interpretation of the contained data.
 
@@ -523,13 +523,19 @@ The value is encoded as described in {{time-encoding}}.  When this extension is 
 |:-----|:--------------------|:------------------| :------------------|
 | -    | reasonCode          | {{RFC5280, Section 5.3.1}} / ITU-T X.509, Section 9.6.2.1  | fields `removedFromCRLCerts` and `revokedCerts` |
 | -    | holdInstructionCode | {{RFC3280, Section 5.3.2}} / ITU-T X.509, Section 9.6.2.2  | Not supported |
-| -    | invalidityDate      | {{RFC5280, Section 5.3.2}} / ITU-T X.509, Section 9.6.2.3  | Not supported; used as the revocation date when it precedes the revocation date (see below) |
+| -    | invalidityDate      | {{RFC5280, Section 5.3.2}} / ITU-T X.509, Section 9.6.2.3  | Not supported; reflected in the revocation date ({{revocation-date}}) |
 | -    | certificateIssuer   | {{RFC5280, Section 5.3.3}} / ITU-T X.509, Section 9.6.2.4  | field `issuer` within `PerIssuerRevokedCerts` |
 {: #tab-crlEntryExt title="CRL entry extensions defined for X.509 CRLs"}
 
-The `reasonCode` extension is represented by the optional reason byte in the `revokedCerts` entries and by the `removedFromCRLCerts` field ({{reasoncode-encoding}}); the `certificateIssuer` extension is represented by the per-issuer grouping ({{revoked-certs-list}}).  The `holdInstructionCode` extension is not supported.  The `invalidityDate` extension is not carried separately because a `revokedCerts` entry carries a single date; its value is folded into the revocation date as follows.
+The `reasonCode` extension is represented by the optional reason byte in the `revokedCerts` entries and by the `removedFromCRLCerts` field ({{reasoncode-encoding}}); the `certificateIssuer` extension is represented by the per-issuer grouping ({{revoked-certs-list}}).  The `holdInstructionCode` extension is not supported.  The `invalidityDate` extension is not carried separately because a `revokedCerts` entry carries a single date; its information is reflected in the revocation date ({{revocation-date}}).
 
-When an X.509 CRL entry carries an `invalidityDate` that precedes its `revocationDate`, the `invalidityDate` MUST be used as the revocation date in the corresponding C509 CRL entry.  The same rule applies when translating an OCSP revoked status carrying an `invalidityDate`: use the earlier date as `revocationTime`.  A C509 issuer or OCSP responder that knows an invalidity date earlier than the date on which it processed the revocation MUST use the invalidity date as the revocation date.
+#### Revocation Date {#revocation-date}
+
+The revocation date of a `revokedCerts` entry and the `revocationTime` of a C509 OCSP `RevokedInfo` ({{SingleCertResponse}}) have the same meaning: the time from which the certificate is to be considered revoked.  If the issuer knows the date on which it is known or suspected that the private key was compromised or that the certificate otherwise became invalid (the invalidity date, {{RFC5280, Section 5.3.2}}), and that date precedes the date on which the issuer processed the revocation, the revocation date is the invalidity date; otherwise, it is the date on which the issuer processed the revocation.  This differs from {{RFC5280}} and {{RFC6960}}, where `revocationDate` and `revocationTime` are the date on which the revocation was processed and the invalidity date is carried separately in the `invalidityDate` extension.
+
+Accordingly, a C509 CRL issuer or OCSP responder that knows an invalidity date earlier than the date on which it processed the revocation MUST use the invalidity date as the revocation date.  When an X.509 CRL entry carrying an `invalidityDate` that precedes its `revocationDate` is translated into a C509 CRL entry, the `invalidityDate` MUST be used as the revocation date; likewise, when an OCSP revoked status carrying an `invalidityDate` that precedes its `revocationTime` is translated, the `invalidityDate` MUST be used as `revocationTime`.  Because the date on which the revocation was processed is not retained, this translation is not reversible: a revocation date obtained from a C509 CRL or C509 OCSP response may be earlier than the `revocationDate` or `revocationTime` of the original X.509 structure.
+
+Unlike the `revocationDate` of {{RFC5280, Section 5.3.2}}, the revocation date of a certificate first listed in a C509 CRL may precede the `thisUpdate` of earlier C509 CRLs and OCSP responses, which reported the certificate as not revoked at that time.  A relying party that re-evaluates an earlier decision, e.g., whether a signature created before the revocation was published is valid, needs to use the revocation date from current revocation information rather than the status reported earlier.
 
 ### signatureValue
 
@@ -927,7 +933,7 @@ See {{ocsp-extensions}}.
 - 0: `good` -- the certificate is not revoked.
 - 1: `not-issued` -- the issuer is recognized but the serial number is unknown.
 - 2: `unknown` -- the responder does not recognize the issuer identified by `issuerCertHash`.
-- `RevokedInfo`: `revoked` -- an array carrying `revocationTime` and `revocationReason`.  The `revocationReason` field is encoded as specified in {{reasoncode-encoding}}.  When the revocation reason is not known, `revocationReason` MUST be set to 0 (unspecified).
+- `RevokedInfo`: `revoked` -- an array carrying `revocationTime` and `revocationReason`.  The `revocationTime` field has the meaning defined in {{revocation-date}}.  The `revocationReason` field is encoded as specified in {{reasoncode-encoding}}.  When the revocation reason is not known, `revocationReason` MUST be set to 0 (unspecified).
 
 The integer values are chosen to align with the ASN.1 IMPLICIT tag numbers of `CertStatus` in {{RFC6960}}: `good` uses ASN.1 tag 0 and `unknown` uses ASN.1 tag 2.  The ASN.1 `revoked` alternative uses ASN.1 tag 1; since C509 represents the revoked status as the explicit `RevokedInfo` array, the integer value 1 becomes available.  It is assigned to the `not-issued` status, which was introduced in {{RFC6960, Section 4.4.8}} to distinguish unrecognized serial numbers from unrecognized issuers, thereby maintaining a contiguous integer range for the non-revoked statuses.
 
@@ -959,7 +965,7 @@ The integer values are chosen to align with the ASN.1 IMPLICIT tag numbers of `C
 | TBD4 (131) | TN Query | {{STIR-OCSP}} | Single Request Extension, `C509SimpleOCSPRequest` Extension | - |
 {: #tab-ocspext title="OCSP extensions and their mapping"}
 
-{{RFC6960, Section 4.4.5}} permits the CRL entry extensions to be carried as single response extensions.  This document supports only `reasonCode`, which corresponds to the `revocationReason` field of `RevokedInfo` ({{SingleCertResponse}}).  The `invalidityDate` and the other CRL entry extensions are not supported as single response extensions, and a responder MUST NOT include them.
+{{RFC6960, Section 4.4.5}} permits the CRL entry extensions to be carried as single response extensions.  This document supports only `reasonCode`, which corresponds to the `revocationReason` field of `RevokedInfo` ({{SingleCertResponse}}).  The `invalidityDate` and the other CRL entry extensions are not supported as single response extensions, and a responder MUST NOT include them; the invalidity date is reflected in `revocationTime` ({{revocation-date}}).
 
 This document defines the following extension values:
 
@@ -4915,7 +4921,7 @@ Annotated hex
 
 * Specified ordering and uniqueness rules for C509 CRLs: when bit 0 of `flags` is set, both `revokedCerts` and `removedFromCRLCerts` are sorted in strictly ascending order; an issuer appears in at most one `PerIssuerRevokedCerts` entry; a serial number appears at most once in an entry; and `removedFromCRLCerts` is permitted only in delta CRLs.
 
-* Specified that an `invalidityDate` preceding the revocation date is used as the revocation date, since the `invalidityDate` extension is not supported.
+* Defined the revocation date in C509 CRLs and the `revocationTime` in C509 OCSP responses as the time from which the certificate is to be considered revoked: the invalidity date when it is known and precedes the date on which the revocation was processed, otherwise the processing date.  This differs from {{RFC5280}} and {{RFC6960}}; the `invalidityDate` extension is not supported, and translating X.509 revocation information is therefore not reversible.
 
 * Removed the request to register PEM labels in the "Textual Encoding Label" registry.
 
