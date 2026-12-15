@@ -5,12 +5,12 @@
 COSE Working Group                                               L. Liao
 Internet-Draft                                                  NIO Inc.
 Intended status: Standards Track                               M. Tiloca
-Expires: 17 June 2027                                         J. Höglund
+Expires: 18 June 2027                                         J. Höglund
                                                               R. Höglund
                                                                  RISE AB
                                                                  S. Raza
                                                    University of Glasgow
-                                                        14 December 2026
+                                                        15 December 2026
 
 
              CBOR Encoded Certificate Revocation Management
@@ -68,7 +68,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 17 June 2027.
+   This Internet-Draft will expire on 18 June 2027.
 
 Copyright Notice
 
@@ -1057,7 +1057,7 @@ Table of Contents
    |     |                        |5.2.7     |                        |
    +-----+------------------------+----------+------------------------+
    |-    |orderedList             |OID       |bit 0 of flags          |
-   |     |                        |2.5.29.56 |(ascSerialNum); -       |
+   |     |                        |2.5.29.47 |(ascSerialNum); -       |
    |     |                        |(ITU-T    |(ascRevDate)            |
    |     |                        |X.509,    |                        |
    |     |                        |Section   |                        |
