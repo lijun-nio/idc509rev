@@ -1467,7 +1467,7 @@ svg {
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
-            <p id="section-toc.1-1.12.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-examples" class="internal xref">Examples</a></p>
+            <p id="section-toc.1-1.12.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-examples-2" class="internal xref">Examples</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1">
                 <p id="section-toc.1-1.12.2.1.1"><a href="#appendix-A.1" class="auto internal xref">A.1</a>.  <a href="#name-overview-3" class="internal xref">Overview</a></p>
@@ -1800,7 +1800,7 @@ svg {
           <p id="section-2-2.6.1"><strong>Compact CBOR revocation for IoT (TinyOCSP and CCRL)</strong> <span>[<a href="#TinyOCSP" class="cite xref">TinyOCSP</a>]</span> are prior research mechanisms that reduce OCSP and CRL overhead for low-power IoT, confirming the feasibility and benefits of CBOR-based revocation on constrained hardware.  They are a precursor to this work.  However, they were specified as point solutions rather than as interoperable, certificate-type-agnostic wire formats aligned with the C509 certificate encoding <span>[<a href="#I-D.ietf-cose-cbor-encoded-cert" class="cite xref">I-D.ietf-cose-cbor-encoded-cert</a>]</span>; this document generalizes those mechanisms into complete C509 CRL and C509 OCSP structures usable with C509, X.509, and future certificate types.<a href="#section-2-2.6.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-2-3">The compactness benefit over the DER-encoded baselines is concrete and substantial.  For the representative profiles in the worked examples (<a href="#examples" class="auto internal xref">Appendix A</a>), C509 CRLs are 38% to 49% smaller than the corresponding X.509 CRLs (for example, a CRL carrying revoked certificates is 263 bytes versus 496 bytes, a 47% reduction), and C509 OCSP messages are 40% to 69% smaller (for example, a Simple OCSP request is 72 bytes versus 164 bytes, and a Basic OCSP response without the responder's certificate is 273 bytes versus 839 bytes); see <a href="#tab-examples-overview" class="auto internal xref">Table 13</a>.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<p id="section-2-3">The compactness benefit over the DER-encoded baselines is concrete and substantial.  For the representative profiles in the worked examples (<a href="#examples" class="auto internal xref">Appendix A</a>), C509 CRLs are 38% to 49% smaller than the corresponding X.509 CRLs (for example, a CRL carrying revoked certificates is 263 bytes versus 496 bytes, a 47% reduction), and C509 OCSP messages are 40% to 69% smaller (for example, a Simple OCSP request is 72 bytes versus 164 bytes, and a Basic OCSP response without the responder's certificate is 273 bytes versus 839 bytes); see <a href="#tab-examples-overview" class="auto internal xref">Table 14</a>.<a href="#section-2-3" class="pilcrow">¶</a></p>
 <p id="section-2-4">These alternatives are useful in specific deployments, but they do not provide the CBOR-based, certificate-type-agnostic revocation structures defined here for C509, X.509, and future certificate types.<a href="#section-2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -2166,7 +2166,7 @@ RevokedCertsControl = [
             </h5>
 <p id="section-6.3.10.2-1">The <code>revokedCertsList</code> field is either a CBOR array of one or more <code>PerIssuerRevokedCerts</code> entries, each describing the revocation state for certificates issued by one issuer, or CBOR <code>null</code>.  Since <code>PerIssuerRevokedCerts</code> is a CDDL group, the fields of each entry are inlined in the array rather than wrapped in a nested array; an array with n entries therefore contains 5n elements.  <code>revokedCertsList</code> <span class="bcp14">MUST</span> be encoded as CBOR <code>null</code> when all of the following conditions hold: no certificates are currently revoked, no certificates have been removed from the CRL, the only issuer that would appear is the CRL's own <code>authoritySubject</code> (i.e., the <code>issuer</code> field is <code>null</code>), and there are no non-empty per-issuer extensions.<a href="#section-6.3.10.2-1" class="pilcrow">¶</a></p>
 <p id="section-6.3.10.2-2">Since each <code>PerIssuerRevokedCerts</code> entry identifies its issuer by a <code>NameVariant</code> (<a href="#name-variant" class="auto internal xref">Section 6.3.4</a>), a single C509 CRL may contain entries for certificates of different types.  For example, a CRL may contain one <code>PerIssuerRevokedCerts</code> entry for C509 certificates and one for X.509 certificates.  All certificates covered by one <code>PerIssuerRevokedCerts</code> entry are of the type indicated by the <code>type</code> of its <code>issuer</code>, or of <code>authoritySubject</code> if <code>issuer</code> is <code>null</code>; certificates of different types are listed in separate entries.<a href="#section-6.3.10.2-2" class="pilcrow">¶</a></p>
-<p id="section-6.3.10.2-3">A given issuer, identified by the effective <code>NameVariant</code> (<code>authoritySubject</code> when <code>issuer</code> is <code>null</code>, otherwise <code>issuer</code>), <span class="bcp14">MUST NOT</span> appear in more than one <code>PerIssuerRevokedCerts</code> entry.  Within an entry, a serial number <span class="bcp14">MUST NOT</span> appear more than once in <code>revokedCerts</code> or <code>removedFromCRLCerts</code>, or appear in both fields.  A receiver is not required to verify these requirements.  When looking up a certificate, a receiver uses the first <code>PerIssuerRevokedCerts</code> entry whose effective issuer matches the certificate's issuer.  If a serial number appears more than once in <code>revokedCerts</code> or <code>removedFromCRLCerts</code>, or in both, the result of a lookup is undefined.<a href="#section-6.3.10.2-3" class="pilcrow">¶</a></p>
+<p id="section-6.3.10.2-3">A given issuer, identified by the effective <code>NameVariant</code> (<code>authoritySubject</code> when <code>issuer</code> is <code>null</code>, otherwise <code>issuer</code>), <span class="bcp14">MUST NOT</span> appear in more than one <code>PerIssuerRevokedCerts</code> entry.  Within an entry, a serial number <span class="bcp14">MUST NOT</span> appear more than once in <code>revokedCerts</code> or <code>removedFromCRLCerts</code>, or appear in both fields.  A receiver is not required to verify these requirements.  When looking up a certificate, a receiver uses the first <code>PerIssuerRevokedCerts</code> entry whose effective issuer matches the certificate's issuer.  If a serial number appears more than once in <code>revokedCerts</code> or <code>removedFromCRLCerts</code>, or in both, after the first occurrence of a serial number, the consumer must ignore any additional occurrence.<a href="#section-6.3.10.2-3" class="pilcrow">¶</a></p>
 <p id="section-6.3.10.2-4">Each <code>PerIssuerRevokedCerts</code> entry describes revoked certificates for one issuer using the following fields:<a href="#section-6.3.10.2-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-6.3.10.2-5.1">
@@ -2484,9 +2484,67 @@ ExpiredCertsOnCRL = ~time
             <h5 id="name-revocation-date">
 <a href="#section-6.3.13.1" class="section-number selfRef">6.3.13.1. </a><a href="#name-revocation-date" class="section-name selfRef">Revocation Date</a>
             </h5>
-<p id="section-6.3.13.1-1">The revocation date of a <code>revokedCerts</code> entry and the <code>revocationTime</code> of a C509 OCSP <code>RevokedInfo</code> (<a href="#SingleCertResponse" class="auto internal xref">Section 7.8.2.11</a>) have the same meaning: the time from which the certificate is to be considered revoked.  If the issuer knows the date on which it is known or suspected that the private key was compromised or that the certificate otherwise became invalid (the invalidity date, <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.3.2" class="relref">Section 5.3.2</a></span>), and that date precedes the date on which the issuer processed the revocation, the revocation date is the invalidity date; otherwise, it is the date on which the issuer processed the revocation.  This differs from <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span> and <span>[<a href="#RFC6960" class="cite xref">RFC6960</a>]</span>, where <code>revocationDate</code> and <code>revocationTime</code> are the date on which the revocation was processed and the invalidity date is carried separately in the <code>invalidityDate</code> extension.<a href="#section-6.3.13.1-1" class="pilcrow">¶</a></p>
-<p id="section-6.3.13.1-2">Accordingly, a C509 CRL issuer or OCSP responder that knows an invalidity date earlier than the date on which it processed the revocation <span class="bcp14">MUST</span> use the invalidity date as the revocation date.  When an X.509 CRL entry carrying an <code>invalidityDate</code> that precedes its <code>revocationDate</code> is translated into a C509 CRL entry, the <code>invalidityDate</code> <span class="bcp14">MUST</span> be used as the revocation date; likewise, when an OCSP revoked status carrying an <code>invalidityDate</code> that precedes its <code>revocationTime</code> is translated, the <code>invalidityDate</code> <span class="bcp14">MUST</span> be used as <code>revocationTime</code>.  Because the date on which the revocation was processed is not retained, this translation is not reversible: a revocation date obtained from a C509 CRL or C509 OCSP response may be earlier than the <code>revocationDate</code> or <code>revocationTime</code> of the original X.509 structure.<a href="#section-6.3.13.1-2" class="pilcrow">¶</a></p>
-<p id="section-6.3.13.1-3">Unlike the <code>revocationDate</code> of <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.3.2" class="relref">Section 5.3.2</a></span>, the revocation date of a certificate first listed in a C509 CRL may precede the <code>thisUpdate</code> of earlier C509 CRLs and OCSP responses, which reported the certificate as not revoked at that time.  A relying party that re-evaluates an earlier decision, e.g., whether a signature created before the revocation was published is valid, needs to use the revocation date from current revocation information rather than the status reported earlier.<a href="#section-6.3.13.1-3" class="pilcrow">¶</a></p>
+<p id="section-6.3.13.1-1">In a C509 CRL, the revocation date of a <code>revokedCerts</code> entry is the time from which the certificate is to be considered revoked. The <code>revocationTime</code> of a C509 OCSP <code>RevokedInfo</code> (<a href="#SingleCertResponse" class="auto internal xref">Section 7.8.2.11</a>) has the same meaning. The issuer sets it as follows:<a href="#section-6.3.13.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.3.13.1-2.1">
+                <p id="section-6.3.13.1-2.1.1">If the issuer knows the invalidity date, i.e., the date on which it is known or suspected that the private key was compromised or that the certificate otherwise became invalid (<span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.3.2" class="relref">Section 5.3.2</a></span>), and that date is earlier than the processing date, the revocation date <span class="bcp14">MUST</span> be the invalidity date.<a href="#section-6.3.13.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+              <li class="normal" id="section-6.3.13.1-2.2">
+                <p id="section-6.3.13.1-2.2.1">Otherwise, the revocation date <span class="bcp14">MUST</span> be the processing date.<a href="#section-6.3.13.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+            </ul>
+<p id="section-6.3.13.1-3">The processing date is the date on which the issuer revoked the certificate, e.g., the date on which it acted on a revocation request. It is not the date on which a CRL or OCSP response is produced: the revocation date of a certificate does not change from one CRL or OCSP response to the next.<a href="#section-6.3.13.1-3" class="pilcrow">¶</a></p>
+<p id="section-6.3.13.1-4">C509 CRLs and C509 OCSP responses do not carry the invalidity date and the processing date separately. By comparison, in X.509 CRLs <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span> and OCSP responses <span>[<a href="#RFC6960" class="cite xref">RFC6960</a>]</span>, <code>revocationDate</code> and <code>revocationTime</code> are always the processing date, and a known invalidity date is carried separately in the <code>invalidityDate</code> extension. The C509 revocation date therefore departs from <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>], <a href="https://rfc-editor.org/rfc/rfc5280#section-5.3.2" class="relref">Section 5.3.2</a></span> in two ways: it can be earlier than the processing date, and it can precede the date of issue of earlier CRLs, which <span>[<a href="#RFC5280" class="cite xref">RFC5280</a>]</span> says it <span class="bcp14">SHOULD NOT</span>.<a href="#section-6.3.13.1-4" class="pilcrow">¶</a></p>
+<p id="section-6.3.13.1-5">When an X.509 CRL entry is translated into a C509 CRL entry, and its <code>invalidityDate</code> precedes its <code>revocationDate</code>, the <code>invalidityDate</code> <span class="bcp14">MUST</span> be used as the revocation date. Likewise, when an OCSP revoked status is translated, and its <code>invalidityDate</code> precedes its <code>revocationTime</code>, the <code>invalidityDate</code> <span class="bcp14">MUST</span> be used as <code>revocationTime</code>. As the processing date is not retained, this translation is not reversible: a revocation date obtained from a C509 CRL or C509 OCSP response may be earlier than the <code>revocationDate</code> or <code>revocationTime</code> of the original X.509 structure.<a href="#section-6.3.13.1-5" class="pilcrow">¶</a></p>
+<p id="section-6.3.13.1-6">Consequently, a certificate first listed in a C509 CRL can have a revocation date that precedes the <code>thisUpdate</code> of earlier C509 CRLs and OCSP responses, which reported the certificate as not revoked at that time. A relying party that re-evaluates an earlier decision, e.g., whether a signature created before the revocation was published is valid, needs to use the revocation date from current revocation information rather than the status reported earlier.<a href="#section-6.3.13.1-6" class="pilcrow">¶</a></p>
+<div id="revocation-date-examples">
+<section id="section-6.3.13.1.1">
+              <h6 id="name-examples">
+<a href="#section-6.3.13.1.1" class="section-number selfRef">6.3.13.1.1. </a><a href="#name-examples" class="section-name selfRef">Examples</a>
+              </h6>
+<p id="section-6.3.13.1.1-1">In the following examples, the issuer publishes a CRL on 2026-03-05 and the next one on 2026-03-12. The issuer revokes the certificate on 2026-03-10, so the certificate is not listed in the CRL of 2026-03-05.<a href="#section-6.3.13.1.1-1" class="pilcrow">¶</a></p>
+<span id="name-revocation-date-in-x509-and"></span><div id="tab-revocation-date">
+<table class="center" id="table-6">
+                <caption>
+<a href="#table-6" class="selfRef">Table 6</a>:
+<a href="#name-revocation-date-in-x509-and" class="selfRef">Revocation Date in X.509 and C509 CRLs</a>
+                </caption>
+<thead>
+                  <tr>
+                    <th class="text-left" rowspan="1" colspan="1">Case</th>
+                    <th class="text-left" rowspan="1" colspan="1">Invalidity date</th>
+                    <th class="text-left" rowspan="1" colspan="1">X.509 CRL of 2026-03-12</th>
+                    <th class="text-left" rowspan="1" colspan="1">C509 CRL of 2026-03-12</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="text-left" rowspan="1" colspan="1">A: invalidity date not known</td>
+                    <td class="text-left" rowspan="1" colspan="1">(none)</td>
+                    <td class="text-left" rowspan="1" colspan="1">
+                      <code>revocationDate</code> 2026-03-10</td>
+                    <td class="text-left" rowspan="1" colspan="1">revocation date 2026-03-10</td>
+                  </tr>
+                  <tr>
+                    <td class="text-left" rowspan="1" colspan="1">B: key compromised on 2026-03-01</td>
+                    <td class="text-left" rowspan="1" colspan="1">2026-03-01</td>
+                    <td class="text-left" rowspan="1" colspan="1">
+                      <code>revocationDate</code> 2026-03-10, <code>invalidityDate</code> 2026-03-01</td>
+                    <td class="text-left" rowspan="1" colspan="1">revocation date 2026-03-01</td>
+                  </tr>
+                  <tr>
+                    <td class="text-left" rowspan="1" colspan="1">C: invalidity date not earlier than the processing date</td>
+                    <td class="text-left" rowspan="1" colspan="1">2026-03-10</td>
+                    <td class="text-left" rowspan="1" colspan="1">
+                      <code>revocationDate</code> 2026-03-10, <code>invalidityDate</code> 2026-03-10</td>
+                    <td class="text-left" rowspan="1" colspan="1">revocation date 2026-03-10</td>
+                  </tr>
+                </tbody>
+              </table>
+</div>
+<p id="section-6.3.13.1.1-3">In case B, the C509 revocation date (2026-03-01) precedes the <code>thisUpdate</code> of the CRL of 2026-03-05, which listed the certificate as not revoked. A signature created on 2026-03-03 was accepted using the CRL of 2026-03-05, but is to be considered invalid using the CRL of 2026-03-12.<a href="#section-6.3.13.1.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 </section>
@@ -2714,9 +2772,9 @@ SingleCertRequest = (
             </h5>
 <p id="section-7.7.2.1-1">The <code>ocspRequestType</code> field serves as the discriminator for <code>C509OCSPRequest</code>:<a href="#section-7.7.2.1-1" class="pilcrow">¶</a></p>
 <span id="name-ocsp-request-types"></span><div id="tab-ocspreq-types">
-<table class="center" id="table-6">
+<table class="center" id="table-7">
               <caption>
-<a href="#table-6" class="selfRef">Table 6</a>:
+<a href="#table-7" class="selfRef">Table 7</a>:
 <a href="#name-ocsp-request-types" class="selfRef">OCSP request types</a>
               </caption>
 <thead>
@@ -2985,9 +3043,9 @@ RevokedInfo = [
             </h5>
 <p id="section-7.8.2.1-1">If the OCSP responder cannot process the OCSP query, it returns a <code>C509ErrorOCSPResponse</code>.  The <code>ocspResponseType</code> value <span class="bcp14">MUST</span> be 0, and <code>responseStatus</code> has the following enumerated values, as in <span>[<a href="#RFC6960" class="cite xref">RFC6960</a>], <a href="https://rfc-editor.org/rfc/rfc6960#section-4.2.1" class="relref">Section 4.2.1</a></span>:<a href="#section-7.8.2.1-1" class="pilcrow">¶</a></p>
 <span id="name-responsestatus-values"></span><div id="tab-respstatus">
-<table class="center" id="table-7">
+<table class="center" id="table-8">
               <caption>
-<a href="#table-7" class="selfRef">Table 7</a>:
+<a href="#table-8" class="selfRef">Table 8</a>:
 <a href="#name-responsestatus-values" class="selfRef">responseStatus values</a>
               </caption>
 <thead>
@@ -3024,7 +3082,7 @@ RevokedInfo = [
               </tbody>
             </table>
 </div>
-<p id="section-7.8.2.1-3"><code>successful</code> is not represented by a <code>responseStatus</code> value: a successful response is a <code>C509BasicOCSPResponse</code> or a <code>C509SimpleOCSPResponse</code>.  In particular, a sender <span class="bcp14">MUST NOT</span> use <code>responseStatus</code> 0 in a <code>C509ErrorOCSPResponse</code>.  The values in <a href="#tab-respstatus" class="auto internal xref">Table 7</a> are the only values defined for <code>responseStatus</code> in this document; other error values may be defined in the future.  A receiver <span class="bcp14">MUST</span> treat an unrecognized <code>responseStatus</code> as an error and <span class="bcp14">MUST NOT</span> derive certificate status from it.  A <code>C509ErrorOCSPResponse</code>, including one with <code>responseStatus</code> 0, <span class="bcp14">MUST NOT</span> be interpreted as a successful response.<a href="#section-7.8.2.1-3" class="pilcrow">¶</a></p>
+<p id="section-7.8.2.1-3"><code>successful</code> is not represented by a <code>responseStatus</code> value: a successful response is a <code>C509BasicOCSPResponse</code> or a <code>C509SimpleOCSPResponse</code>.  In particular, a sender <span class="bcp14">MUST NOT</span> use <code>responseStatus</code> 0 in a <code>C509ErrorOCSPResponse</code>.  The values in <a href="#tab-respstatus" class="auto internal xref">Table 8</a> are the only values defined for <code>responseStatus</code> in this document; other error values may be defined in the future.  A receiver <span class="bcp14">MUST</span> treat an unrecognized <code>responseStatus</code> as an error and <span class="bcp14">MUST NOT</span> derive certificate status from it.  A <code>C509ErrorOCSPResponse</code>, including one with <code>responseStatus</code> 0, <span class="bcp14">MUST NOT</span> be interpreted as a successful response.<a href="#section-7.8.2.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="c509basicocspresponse">
@@ -3212,11 +3270,11 @@ RevokedInfo = [
 <a href="#section-7.8.2.12" class="section-number selfRef">7.8.2.12. </a><a href="#name-per-issuer-ocsp-extensions" class="section-name selfRef">Per-Issuer OCSP Extensions</a>
             </h5>
 <p id="section-7.8.2.12-1"><code>PerIssuerOCSPRequest.extensions</code> and <code>PerIssuerOCSPResponse.extensions</code> carry per-issuer extensions.<a href="#section-7.8.2.12-1" class="pilcrow">¶</a></p>
-<p id="section-7.8.2.12-2"><a href="#tab-perIssuerOCSPExt" class="auto internal xref">Table 8</a> lists the per-issuer extensions defined in this document.<a href="#section-7.8.2.12-2" class="pilcrow">¶</a></p>
+<p id="section-7.8.2.12-2"><a href="#tab-perIssuerOCSPExt" class="auto internal xref">Table 9</a> lists the per-issuer extensions defined in this document.<a href="#section-7.8.2.12-2" class="pilcrow">¶</a></p>
 <span id="name-per-issuer-ocsp-extensions-2"></span><div id="tab-perIssuerOCSPExt">
-<table class="center" id="table-8">
+<table class="center" id="table-9">
               <caption>
-<a href="#table-8" class="selfRef">Table 8</a>:
+<a href="#table-9" class="selfRef">Table 9</a>:
 <a href="#name-per-issuer-ocsp-extensions-2" class="selfRef">Per-issuer OCSP extensions</a>
               </caption>
 <thead>
@@ -3244,11 +3302,11 @@ RevokedInfo = [
             <h5 id="name-ocsp-extensions">
 <a href="#section-7.8.2.13" class="section-number selfRef">7.8.2.13. </a><a href="#name-ocsp-extensions" class="section-name selfRef">OCSP Extensions</a>
             </h5>
-<p id="section-7.8.2.13-1"><a href="#tab-ocspext" class="auto internal xref">Table 9</a> describes the OCSP extensions defined in <span>[<a href="#RFC6960" class="cite xref">RFC6960</a>]</span> and <span>[<a href="#STIR-OCSP" class="cite xref">STIR-OCSP</a>]</span> and their mapping in this document.<a href="#section-7.8.2.13-1" class="pilcrow">¶</a></p>
+<p id="section-7.8.2.13-1"><a href="#tab-ocspext" class="auto internal xref">Table 10</a> describes the OCSP extensions defined in <span>[<a href="#RFC6960" class="cite xref">RFC6960</a>]</span> and <span>[<a href="#STIR-OCSP" class="cite xref">STIR-OCSP</a>]</span> and their mapping in this document.<a href="#section-7.8.2.13-1" class="pilcrow">¶</a></p>
 <span id="name-ocsp-extensions-and-their-m"></span><div id="tab-ocspext">
-<table class="center" id="table-9">
+<table class="center" id="table-10">
               <caption>
-<a href="#table-9" class="selfRef">Table 9</a>:
+<a href="#table-10" class="selfRef">Table 10</a>:
 <a href="#name-ocsp-extensions-and-their-m" class="selfRef">OCSP extensions and their mapping</a>
               </caption>
 <thead>
@@ -3436,9 +3494,9 @@ TNQuery = text .size (1..15)
 <p id="section-7.9-1">C509 OCSP uses a single set of request and response structures that handles C509 certificates and X.509 certificates without modification.  All participants (requestor, responder, issuer) are identified by a hash over their certificate rather than by type-specific fields such as a Subject distinguished name, SubjectKeyIdentifier, or the X.509 <code>ResponderID</code> CHOICE (<code>byName</code> or <code>byKey</code>).  Because a hash applies uniformly regardless of the certificate encoding, the same OCSP structures accommodate C509 certificates (CBOR-encoded), X.509 certificates (DER-encoded), and any future certificate types.<a href="#section-7.9-1" class="pilcrow">¶</a></p>
 <p id="section-7.9-2">The only per-type differences are in how identity hashes and serial numbers are computed and how certificate chains are carried:<a href="#section-7.9-2" class="pilcrow">¶</a></p>
 <span id="name-per-type-differences-in-c50"></span><div id="tab-certtypeinterop">
-<table class="center" id="table-10">
+<table class="center" id="table-11">
           <caption>
-<a href="#table-10" class="selfRef">Table 10</a>:
+<a href="#table-11" class="selfRef">Table 11</a>:
 <a href="#name-per-type-differences-in-c50" class="selfRef">Per-type differences in C509 OCSP identity fields</a>
           </caption>
 <thead>
@@ -3489,9 +3547,9 @@ TNQuery = text .size (1..15)
         </h3>
 <p id="section-7.10-1">In standard TLS certificate status stapling (see the <code>status_request</code> extension, <span>[<a href="#RFC9846" class="cite xref">RFC9846</a>]</span>), the stapled OCSP response is a DER-encoded <code>OCSPResponse</code>.  To allow C509 OCSP stapling, this document defines a new TLS <code>CertificateStatusType</code> value (see <span>[<a href="#RFC6066" class="cite xref">RFC6066</a>], <a href="https://rfc-editor.org/rfc/rfc6066#section-8" class="relref">Section 8</a></span>):<a href="#section-7.10-1" class="pilcrow">¶</a></p>
 <span id="name-tls-certificatestatustype-f"></span><div id="tab-tlsstaple">
-<table class="center" id="table-11">
+<table class="center" id="table-12">
           <caption>
-<a href="#table-11" class="selfRef">Table 11</a>:
+<a href="#table-12" class="selfRef">Table 12</a>:
 <a href="#name-tls-certificatestatustype-f" class="selfRef">TLS CertificateStatusType for C509 OCSP</a>
           </caption>
 <thead>
@@ -3871,11 +3929,11 @@ to use this information as they see fit".<a href="#section-8-5" class="pilcrow">
         <h3 id="name-tls-certificatestatustype-r">
 <a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-tls-certificatestatustype-r" class="section-name selfRef">TLS CertificateStatusType Registry</a>
         </h3>
-<p id="section-10.5-1">IANA is requested to assign the value shown in <a href="#tab-tls-certstatus-iana" class="auto internal xref">Table 12</a> in the "TLS Certificate Status Types" registry under "Transport Layer Security (TLS) Extensions":<a href="#section-10.5-1" class="pilcrow">¶</a></p>
+<p id="section-10.5-1">IANA is requested to assign the value shown in <a href="#tab-tls-certstatus-iana" class="auto internal xref">Table 13</a> in the "TLS Certificate Status Types" registry under "Transport Layer Security (TLS) Extensions":<a href="#section-10.5-1" class="pilcrow">¶</a></p>
 <span id="name-tls-certificatestatustype-a"></span><div id="tab-tls-certstatus-iana">
-<table class="center" id="table-12">
+<table class="center" id="table-13">
           <caption>
-<a href="#table-12" class="selfRef">Table 12</a>:
+<a href="#table-13" class="selfRef">Table 13</a>:
 <a href="#name-tls-certificatestatustype-a" class="selfRef">TLS CertificateStatusType allocation request</a>
           </caption>
 <thead>
@@ -4263,8 +4321,8 @@ to use this information as they see fit".<a href="#section-8-5" class="pilcrow">
 </div>
 <div id="examples">
 <section id="appendix-A">
-      <h2 id="name-examples">
-<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-examples" class="section-name selfRef">Examples</a>
+      <h2 id="name-examples-2">
+<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-examples-2" class="section-name selfRef">Examples</a>
       </h2>
 <div id="overview-2">
 <section id="appendix-A.1">
@@ -4272,9 +4330,9 @@ to use this information as they see fit".<a href="#section-8-5" class="pilcrow">
 <a href="#appendix-A.1" class="section-number selfRef">A.1. </a><a href="#name-overview-3" class="section-name selfRef">Overview</a>
         </h3>
 <span id="name-size-comparison-in-examples"></span><div id="tab-examples-overview">
-<table class="center" id="table-13">
+<table class="center" id="table-14">
           <caption>
-<a href="#table-13" class="selfRef">Table 13</a>:
+<a href="#table-14" class="selfRef">Table 14</a>:
 <a href="#name-size-comparison-in-examples" class="selfRef">Size comparison in examples</a>
           </caption>
 <thead>

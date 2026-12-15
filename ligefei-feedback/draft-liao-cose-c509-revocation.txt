@@ -408,7 +408,7 @@ Table of Contents
    C509 OCSP messages are 40% to 69% smaller (for example, a Simple OCSP
    request is 72 bytes versus 164 bytes, and a Basic OCSP response
    without the responder's certificate is 273 bytes versus 839 bytes);
-   see Table 13.
+   see Table 14.
 
    These alternatives are useful in specific deployments, but they do
    not provide the CBOR-based, certificate-type-agnostic revocation
@@ -877,7 +877,8 @@ Table of Contents
    certificate, a receiver uses the first PerIssuerRevokedCerts entry
    whose effective issuer matches the certificate's issuer.  If a serial
    number appears more than once in revokedCerts or removedFromCRLCerts,
-   or in both, the result of a lookup is undefined.
+   or in both, after the first occurrence of a serial number, the
+   consumer must ignore any additional occurrence.
 
    Each PerIssuerRevokedCerts entry describes revoked certificates for
    one issuer using the following fields:
@@ -1245,41 +1246,87 @@ Table of Contents
 
 6.3.13.1.  Revocation Date
 
-   The revocation date of a revokedCerts entry and the revocationTime of
-   a C509 OCSP RevokedInfo (Section 7.8.2.11) have the same meaning: the
-   time from which the certificate is to be considered revoked.  If the
-   issuer knows the date on which it is known or suspected that the
-   private key was compromised or that the certificate otherwise became
-   invalid (the invalidity date, [RFC5280], Section 5.3.2), and that
-   date precedes the date on which the issuer processed the revocation,
-   the revocation date is the invalidity date; otherwise, it is the date
-   on which the issuer processed the revocation.  This differs from
-   [RFC5280] and [RFC6960], where revocationDate and revocationTime are
-   the date on which the revocation was processed and the invalidity
-   date is carried separately in the invalidityDate extension.
+   In a C509 CRL, the revocation date of a revokedCerts entry is the
+   time from which the certificate is to be considered revoked.  The
+   revocationTime of a C509 OCSP RevokedInfo (Section 7.8.2.11) has the
+   same meaning.  The issuer sets it as follows:
 
-   Accordingly, a C509 CRL issuer or OCSP responder that knows an
-   invalidity date earlier than the date on which it processed the
-   revocation MUST use the invalidity date as the revocation date.  When
-   an X.509 CRL entry carrying an invalidityDate that precedes its
-   revocationDate is translated into a C509 CRL entry, the
-   invalidityDate MUST be used as the revocation date; likewise, when an
-   OCSP revoked status carrying an invalidityDate that precedes its
-   revocationTime is translated, the invalidityDate MUST be used as
-   revocationTime.  Because the date on which the revocation was
-   processed is not retained, this translation is not reversible: a
-   revocation date obtained from a C509 CRL or C509 OCSP response may be
-   earlier than the revocationDate or revocationTime of the original
-   X.509 structure.
+   *  If the issuer knows the invalidity date, i.e., the date on which
+      it is known or suspected that the private key was compromised or
+      that the certificate otherwise became invalid ([RFC5280],
+      Section 5.3.2), and that date is earlier than the processing date,
+      the revocation date MUST be the invalidity date.
 
-   Unlike the revocationDate of [RFC5280], Section 5.3.2, the revocation
-   date of a certificate first listed in a C509 CRL may precede the
-   thisUpdate of earlier C509 CRLs and OCSP responses, which reported
-   the certificate as not revoked at that time.  A relying party that
-   re-evaluates an earlier decision, e.g., whether a signature created
-   before the revocation was published is valid, needs to use the
-   revocation date from current revocation information rather than the
-   status reported earlier.
+   *  Otherwise, the revocation date MUST be the processing date.
+
+   The processing date is the date on which the issuer revoked the
+   certificate, e.g., the date on which it acted on a revocation
+   request.  It is not the date on which a CRL or OCSP response is
+   produced: the revocation date of a certificate does not change from
+   one CRL or OCSP response to the next.
+
+   C509 CRLs and C509 OCSP responses do not carry the invalidity date
+   and the processing date separately.  By comparison, in X.509 CRLs
+   [RFC5280] and OCSP responses [RFC6960], revocationDate and
+   revocationTime are always the processing date, and a known invalidity
+   date is carried separately in the invalidityDate extension.  The C509
+   revocation date therefore departs from [RFC5280], Section 5.3.2 in
+   two ways: it can be earlier than the processing date, and it can
+   precede the date of issue of earlier CRLs, which [RFC5280] says it
+   SHOULD NOT.
+
+   When an X.509 CRL entry is translated into a C509 CRL entry, and its
+   invalidityDate precedes its revocationDate, the invalidityDate MUST
+   be used as the revocation date.  Likewise, when an OCSP revoked
+   status is translated, and its invalidityDate precedes its
+   revocationTime, the invalidityDate MUST be used as revocationTime.
+   As the processing date is not retained, this translation is not
+   reversible: a revocation date obtained from a C509 CRL or C509 OCSP
+   response may be earlier than the revocationDate or revocationTime of
+   the original X.509 structure.
+
+   Consequently, a certificate first listed in a C509 CRL can have a
+   revocation date that precedes the thisUpdate of earlier C509 CRLs and
+   OCSP responses, which reported the certificate as not revoked at that
+   time.  A relying party that re-evaluates an earlier decision, e.g.,
+   whether a signature created before the revocation was published is
+   valid, needs to use the revocation date from current revocation
+   information rather than the status reported earlier.
+
+6.3.13.1.1.  Examples
+
+   In the following examples, the issuer publishes a CRL on 2026-03-05
+   and the next one on 2026-03-12.  The issuer revokes the certificate
+   on 2026-03-10, so the certificate is not listed in the CRL of
+   2026-03-05.
+
+      +==================+============+================+============+
+      | Case             | Invalidity | X.509 CRL of   | C509 CRL   |
+      |                  | date       | 2026-03-12     | of         |
+      |                  |            |                | 2026-03-12 |
+      +==================+============+================+============+
+      | A: invalidity    | (none)     | revocationDate | revocation |
+      | date not known   |            | 2026-03-10     | date       |
+      |                  |            |                | 2026-03-10 |
+      +------------------+------------+----------------+------------+
+      | B: key           | 2026-03-01 | revocationDate | revocation |
+      | compromised on   |            | 2026-03-10,    | date       |
+      | 2026-03-01       |            | invalidityDate | 2026-03-01 |
+      |                  |            | 2026-03-01     |            |
+      +------------------+------------+----------------+------------+
+      | C: invalidity    | 2026-03-10 | revocationDate | revocation |
+      | date not earlier |            | 2026-03-10,    | date       |
+      | than the         |            | invalidityDate | 2026-03-10 |
+      | processing date  |            | 2026-03-10     |            |
+      +------------------+------------+----------------+------------+
+
+              Table 6: Revocation Date in X.509 and C509 CRLs
+
+   In case B, the C509 revocation date (2026-03-01) precedes the
+   thisUpdate of the CRL of 2026-03-05, which listed the certificate as
+   not revoked.  A signature created on 2026-03-03 was accepted using
+   the CRL of 2026-03-05, but is to be considered invalid using the CRL
+   of 2026-03-12.
 
 6.3.14.  signatureValue
 
@@ -1540,7 +1587,7 @@ Table of Contents
                      |   2   | C509SimpleOCSPRequest |
                      +-------+-----------------------+
 
-                        Table 6: OCSP request types
+                        Table 7: OCSP request types
 
 7.7.2.2.  issuerCertHash
 
@@ -1811,13 +1858,13 @@ Table of Contents
                         |  6  | unauthorized     |
                         +-----+------------------+
 
-                                 Table 7:
+                                 Table 8:
                           responseStatus values
 
    successful is not represented by a responseStatus value: a successful
    response is a C509BasicOCSPResponse or a C509SimpleOCSPResponse.  In
    particular, a sender MUST NOT use responseStatus 0 in a
-   C509ErrorOCSPResponse.  The values in Table 7 are the only values
+   C509ErrorOCSPResponse.  The values in Table 8 are the only values
    defined for responseStatus in this document; other error values may
    be defined in the future.  A receiver MUST treat an unrecognized
    responseStatus as an error and MUST NOT derive certificate status
@@ -2028,7 +2075,7 @@ Table of Contents
    PerIssuerOCSPRequest.extensions and PerIssuerOCSPResponse.extensions
    carry per-issuer extensions.
 
-   Table 8 lists the per-issuer extensions defined in this document.
+   Table 9 lists the per-issuer extensions defined in this document.
 
           +================+===========+============+==========+
           |      Code      | Extension | Applied in | Comments |
@@ -2036,11 +2083,11 @@ Table of Contents
           | (none defined) |           |            |          |
           +----------------+-----------+------------+----------+
 
-                   Table 8: Per-issuer OCSP extensions
+                   Table 9: Per-issuer OCSP extensions
 
 7.8.2.13.  OCSP Extensions
 
-   Table 9 describes the OCSP extensions defined in [RFC6960] and
+   Table 10 describes the OCSP extensions defined in [RFC6960] and
    [STIR-OCSP] and their mapping in this document.
 
    +=====+==========+===========+=====================+================+
@@ -2096,7 +2143,7 @@ Table of Contents
    |     |          |           |Extension            |                |
    +-----+----------+-----------+---------------------+----------------+
 
-                 Table 9: OCSP extensions and their mapping
+                Table 10: OCSP extensions and their mapping
 
    [RFC6960], Section 4.4.5 permits the CRL entry extensions to be
    carried as single response extensions.  This document supports only
@@ -2227,7 +2274,7 @@ Table of Contents
         | responderCerts      |                 |                 |
         +---------------------+-----------------+-----------------+
 
-        Table 10: Per-type differences in C509 OCSP identity fields
+        Table 11: Per-type differences in C509 OCSP identity fields
 
    In this table, "C509 certificate" refers to a natively signed C509
    certificate (c509CertificateType = 2).  A CBOR re-encoded X.509
@@ -2257,7 +2304,7 @@ Table of Contents
                    |  TBD5 | c509_ocsp | This document |
                    +-------+-----------+---------------+
 
-                               Table 11: TLS
+                               Table 12: TLS
                        CertificateStatusType for C509
                                     OCSP
 
@@ -2650,7 +2697,7 @@ Table of Contents
 
 10.5.  TLS CertificateStatusType Registry
 
-   IANA is requested to assign the value shown in Table 12 in the "TLS
+   IANA is requested to assign the value shown in Table 13 in the "TLS
    Certificate Status Types" registry under "Transport Layer Security
    (TLS) Extensions":
 
@@ -2660,7 +2707,7 @@ Table of Contents
               |  TBD5 | c509_ocsp   | [RFC-XXXX] | N/A     |
               +-------+-------------+------------+---------+
 
-                   Table 12: TLS CertificateStatusType
+                   Table 13: TLS CertificateStatusType
                             allocation request
 
 10.6.  Media Type Application Registry
@@ -3151,7 +3198,7 @@ A.1.  Overview
    |          | Chain           |            |            |           |
    +----------+-----------------+------------+------------+-----------+
 
-                  Table 13: Size comparison in examples
+                  Table 14: Size comparison in examples
 
 A.1.1.  Location of Test Vectors
 
