@@ -419,7 +419,7 @@ The `revokedCertsList` field is either a CBOR array of one or more `PerIssuerRev
 
 Since each `PerIssuerRevokedCerts` entry identifies its issuer by a `NameVariant` ({{name-variant}}), a single C509 CRL may contain entries for certificates of different types.  For example, a CRL may contain one `PerIssuerRevokedCerts` entry for C509 certificates and one for X.509 certificates.  All certificates covered by one `PerIssuerRevokedCerts` entry are of the type indicated by the `type` of its `issuer`, or of `authoritySubject` if `issuer` is `null`; certificates of different types are listed in separate entries.
 
-A given issuer, identified by the effective `NameVariant` (`authoritySubject` when `issuer` is `null`, otherwise `issuer`), MUST NOT appear in more than one `PerIssuerRevokedCerts` entry.  Within an entry, a serial number MUST NOT appear more than once in `revokedCerts` or `removedFromCRLCerts`, or appear in both fields.  A receiver is not required to verify these requirements.  When looking up a certificate, a receiver uses the first `PerIssuerRevokedCerts` entry whose effective issuer matches the certificate's issuer.  If a serial number appears more than once in `revokedCerts` or `removedFromCRLCerts`, or in both, the result of a lookup is undefined.
+A given issuer, identified by the effective `NameVariant` (`authoritySubject` when `issuer` is `null`, otherwise `issuer`), MUST NOT appear in more than one `PerIssuerRevokedCerts` entry.  Within an entry, a serial number MUST NOT appear more than once in `revokedCerts` or `removedFromCRLCerts`, or appear in both fields.  A receiver is not required to verify these requirements.  When looking up a certificate, a receiver uses the first `PerIssuerRevokedCerts` entry whose effective issuer matches the certificate's issuer.  If a serial number appears more than once in `revokedCerts` or `removedFromCRLCerts`, or in both, after the first occurrence of a serial number, the consumer must ignore any additional occurrence.
 
 Each `PerIssuerRevokedCerts` entry describes revoked certificates for one issuer using the following fields:
 
@@ -554,11 +554,32 @@ The `reasonCode` extension is represented by the optional reason byte in the `re
 
 #### Revocation Date {#revocation-date}
 
-The revocation date of a `revokedCerts` entry and the `revocationTime` of a C509 OCSP `RevokedInfo` ({{SingleCertResponse}}) have the same meaning: the time from which the certificate is to be considered revoked.  If the issuer knows the date on which it is known or suspected that the private key was compromised or that the certificate otherwise became invalid (the invalidity date, {{RFC5280, Section 5.3.2}}), and that date precedes the date on which the issuer processed the revocation, the revocation date is the invalidity date; otherwise, it is the date on which the issuer processed the revocation.  This differs from {{RFC5280}} and {{RFC6960}}, where `revocationDate` and `revocationTime` are the date on which the revocation was processed and the invalidity date is carried separately in the `invalidityDate` extension.
+In a C509 CRL, the revocation date of a `revokedCerts` entry is the time from which the certificate is to be considered revoked. The `revocationTime` of a C509 OCSP `RevokedInfo` ({{SingleCertResponse}}) has the same meaning. The issuer sets it as follows:
 
-Accordingly, a C509 CRL issuer or OCSP responder that knows an invalidity date earlier than the date on which it processed the revocation MUST use the invalidity date as the revocation date.  When an X.509 CRL entry carrying an `invalidityDate` that precedes its `revocationDate` is translated into a C509 CRL entry, the `invalidityDate` MUST be used as the revocation date; likewise, when an OCSP revoked status carrying an `invalidityDate` that precedes its `revocationTime` is translated, the `invalidityDate` MUST be used as `revocationTime`.  Because the date on which the revocation was processed is not retained, this translation is not reversible: a revocation date obtained from a C509 CRL or C509 OCSP response may be earlier than the `revocationDate` or `revocationTime` of the original X.509 structure.
+* If the issuer knows the invalidity date, i.e., the date on which it is known or suspected that the private key was compromised or that the certificate otherwise became invalid ({{RFC5280, Section 5.3.2}}), and that date is earlier than the processing date, the revocation date MUST be the invalidity date.
 
-Unlike the `revocationDate` of {{RFC5280, Section 5.3.2}}, the revocation date of a certificate first listed in a C509 CRL may precede the `thisUpdate` of earlier C509 CRLs and OCSP responses, which reported the certificate as not revoked at that time.  A relying party that re-evaluates an earlier decision, e.g., whether a signature created before the revocation was published is valid, needs to use the revocation date from current revocation information rather than the status reported earlier.
+* Otherwise, the revocation date MUST be the processing date.
+
+The processing date is the date on which the issuer revoked the certificate, e.g., the date on which it acted on a revocation request. It is not the date on which a CRL or OCSP response is produced: the revocation date of a certificate does not change from one CRL or OCSP response to the next.
+
+C509 CRLs and C509 OCSP responses do not carry the invalidity date and the processing date separately. By comparison, in X.509 CRLs {{RFC5280}} and OCSP responses {{RFC6960}}, `revocationDate` and `revocationTime` are always the processing date, and a known invalidity date is carried separately in the `invalidityDate` extension. The C509 revocation date therefore departs from {{RFC5280, Section 5.3.2}} in two ways: it can be earlier than the processing date, and it can precede the date of issue of earlier CRLs, which {{RFC5280}} says it SHOULD NOT.
+
+When an X.509 CRL entry is translated into a C509 CRL entry, and its `invalidityDate` precedes its `revocationDate`, the `invalidityDate` MUST be used as the revocation date. Likewise, when an OCSP revoked status is translated, and its `invalidityDate` precedes its `revocationTime`, the `invalidityDate` MUST be used as `revocationTime`. As the processing date is not retained, this translation is not reversible: a revocation date obtained from a C509 CRL or C509 OCSP response may be earlier than the `revocationDate` or `revocationTime` of the original X.509 structure.
+
+Consequently, a certificate first listed in a C509 CRL can have a revocation date that precedes the `thisUpdate` of earlier C509 CRLs and OCSP responses, which reported the certificate as not revoked at that time. A relying party that re-evaluates an earlier decision, e.g., whether a signature created before the revocation was published is valid, needs to use the revocation date from current revocation information rather than the status reported earlier.
+
+##### Examples {#revocation-date-examples}
+
+In the following examples, the issuer publishes a CRL on 2026-03-05 and the next one on 2026-03-12. The issuer revokes the certificate on 2026-03-10, so the certificate is not listed in the CRL of 2026-03-05.
+
+| Case | Invalidity date | X.509 CRL of 2026-03-12 | C509 CRL of 2026-03-12 |
+|---|---|---|---|
+| A: invalidity date not known | (none) | `revocationDate` 2026-03-10 | revocation date 2026-03-10 |
+| B: key compromised on 2026-03-01 | 2026-03-01 | `revocationDate` 2026-03-10, `invalidityDate` 2026-03-01 | revocation date 2026-03-01 |
+| C: invalidity date not earlier than the processing date | 2026-03-10 | `revocationDate` 2026-03-10, `invalidityDate` 2026-03-10 | revocation date 2026-03-10 |
+{: #tab-revocation-date title="Revocation Date in X.509 and C509 CRLs"}
+
+In case B, the C509 revocation date (2026-03-01) precedes the `thisUpdate` of the CRL of 2026-03-05, which listed the certificate as not revoked. A signature created on 2026-03-03 was accepted using the CRL of 2026-03-05, but is to be considered invalid using the CRL of 2026-03-12.
 
 ### signatureValue
 
