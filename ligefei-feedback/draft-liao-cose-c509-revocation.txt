@@ -878,7 +878,7 @@ Table of Contents
    whose effective issuer matches the certificate's issuer.  If a serial
    number appears more than once in revokedCerts or removedFromCRLCerts,
    or in both, after the first occurrence of a serial number, the
-   consumer must ignore any additional occurrence.
+   consumer MUST ignore any additional occurrence.
 
    Each PerIssuerRevokedCerts entry describes revoked certificates for
    one issuer using the following fields:
