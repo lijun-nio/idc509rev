@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-10T11:56:13.945597+00:00",
+  "timestamp": "2026-12-15T17:28:43.548612+00:00",
   "repo": "lijun-nio/idc509rev",
   "labels": [
     {
@@ -504,7 +504,7 @@
       "labels": [],
       "body": "Specify the transport methods to download the CRLs, transmit OCSP requests (to get OCSP responses):\n- HTTP\n- CoAP\n- OSCORE",
       "createdAt": "2026-07-21T15:58:22Z",
-      "updatedAt": "2026-12-09T09:57:21Z",
+      "updatedAt": "2026-12-15T08:43:47Z",
       "closedAt": null,
       "comments": [
         {
@@ -1355,6 +1355,110 @@
           "body": "Yes, that is true, I didn't recall that. We could still have one but I suppose it doesn't add much. I can relay this to the student.",
           "createdAt": "2026-12-06T17:36:36Z",
           "updatedAt": "2026-12-06T17:36:36Z"
+        }
+      ]
+    },
+    {
+      "number": 43,
+      "id": "I_kwDOTDu4zs8AAAABoZfmkg",
+      "title": "Make nextUpdate required to align RFC 5280",
+      "url": "https://github.com/lijun-nio/idc509rev/issues/43",
+      "state": "OPEN",
+      "author": "xipki",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "[RFC 5280 Section 5.1.2.5](https://www.rfc-editor.org/info/rfc5280/#section-5.1.2.5). \n\nConforming CRL issuers MUST include the nextUpdate field in all CRLs.\n   Note that the ASN.1 syntax of TBSCertList describes this field as\n   OPTIONAL, which is consistent with the ASN.1 structure defined in\n   [[X.509](https://www.rfc-editor.org/info/rfc5280/#ref-X.509)].  The behavior of clients processing CRLs that omit\n   nextUpdate is not specified by this profile.",
+      "createdAt": "2026-12-14T16:42:47Z",
+      "updatedAt": "2026-12-15T09:53:49Z",
+      "closedAt": null,
+      "comments": [
+        {
+          "author": "xipki",
+          "authorAssociation": "COLLABORATOR",
+          "body": "This is minor change. We may add this in -v2",
+          "createdAt": "2026-12-15T09:37:56Z",
+          "updatedAt": "2026-12-15T09:37:56Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "> This is minor change. We may add this in -v2\n\nI'm open to adding it already in v-02.\n\nLet's see what others think also.",
+          "createdAt": "2026-12-15T09:41:50Z",
+          "updatedAt": "2026-12-15T09:41:50Z"
+        },
+        {
+          "author": "marco-tiloca-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "This looks good and I think it can be incorporated already in v -02.",
+          "createdAt": "2026-12-15T09:49:14Z",
+          "updatedAt": "2026-12-15T09:49:14Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Sounds good! Yes, let's target v-02 for this",
+          "createdAt": "2026-12-15T09:53:49Z",
+          "updatedAt": "2026-12-15T09:53:49Z"
+        }
+      ]
+    },
+    {
+      "number": 44,
+      "id": "I_kwDOTDu4zs8AAAABolutig",
+      "title": "Add support of serialNumber range revocation in CRL",
+      "url": "https://github.com/lijun-nio/idc509rev/issues/44",
+      "state": "OPEN",
+      "author": "xipki",
+      "authorAssociation": "COLLABORATOR",
+      "assignees": [],
+      "labels": [],
+      "body": "Background:\n\nExtension 2.5.29.59 is id-ce-revokedGroups. It is an ITU-T X.509 CRL extension; RFC 5280 doesn't define it.\n\n```\nToBeRevokedSyntax ::= SEQUENCE SIZE (1..MAX) OF ToBeRevokedGroup\n\nToBeRevokedGroup ::= SEQUENCE {\n  certificateIssuer  [0] GeneralName OPTIONAL,\n  reasonInfo         [1] ReasonInfo OPTIONAL,\n  revocationTime         GeneralizedTime,   -- when the revocation will take effect\n  certificateGroup       CertificateGroup,\n  ... }\n\nCertificateGroup ::= CHOICE {\n  serialNumbers      [0] CertificateSerialNumbers,\n  serialNumberRange  [1] CertificateGroupNumberRange,   -- startingNumber, endingNumber\n  nameSubtree        [2] GeneralName,\n  ... }\n\nCertificateGroupNumberRange ::= SEQUENCE {\n  startingNumber  [0]  INTEGER,\n  endingNumber    [1]  INTEGER,\n  ... }\n```\n\nIn the X.509 PKI where the serial numbers are in general random values, serialNumber range revocation is not useful. However, this changes in the Merkle Tree Certificate (MTC) PKI. And since MTC is one of the PKI structures in PQC era, we need to support it too.",
+      "createdAt": "2026-12-15T05:23:32Z",
+      "updatedAt": "2026-12-15T14:54:32Z",
+      "closedAt": null,
+      "comments": [
+        {
+          "author": "xipki",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Two options so far:\n\n### 1. Add a per-issuer level extension ToBeRevokedGroup.\n\n### 2. Add two new fields to PerIssuerRevokedCerts\n\nOLD\n```\nRevokedCertsControl = [\n  flags               : uint32,\n  serialNumberLength  : 1..20,\n  dateLength          : uint .le 8,\n  baseDate            : ~time,\n]\n\nPerIssuerRevokedCerts = (\n  issuer                 : NameVariant / null,\n  revokedCertsControl    : RevokedCertsControl / null,\n  extensions             : IntExtensions,\n  revokedCerts           : bytes .size (1..2147483647) / null,\n  removedFromCRLCerts    : bytes .size (1..2147483647) / null,\n)\n```\n\nNEW1\n```\nRevokedCertsControl = [\n  flags               : uint32,\n  serialNumberLength  : 1..20,\n  rangeLength         : 0..4,\n  dateLength          : uint .le 8,\n  baseDate            : ~time,\n]\n\nPerIssuerRevokedCerts = (\n  issuer                    : NameVariant / null,\n  revokedCertsControl       : RevokedCertsControl / null,\n  extensions                : IntExtensions,\n  revokedCerts              : bytes .size (1..2147483647) / null,\n  revokedCertsRange         : bytes .size (1..2147483647) / null,\n  removedFromCRLCerts       : bytes .size (1..2147483647) / null,\n  removedFromCRLCertsRange  : bytes .size (1..2147483647) / null,\n)\n```\n\nFor the range fields (revokedCertsRange, removedFromCRLCertsRange), each entry is startingNumber || range where range = endingNumber - startingNumber + 1.\n\nWith the `NEW1` structures, we will need 3 additional bytes for empty ranges.\n\n----\nNEW2\n```\nRevokedCertsControl = [\n  flags               : uint32,\n  serialNumberLength  : 1..20,\n  dateLength         : uint .le 8,\n  baseDate            : ~time,\n]\n\nPerIssuerRevokedCerts = (\n  issuer                    : NameVariant / null,\n  revokedCertsControl       : RevokedCertsControl / null,\n  extensions                : IntExtensions,\n  revokedCerts              : bytes .size (1..2147483647) / null,\n  revokedCertsRange         : bytes .size (1..2147483647) / null,\n  removedFromCRLCerts       : bytes .size (1..2147483647) / null,\n  removedFromCRLCertsRange  : bytes .size (1..2147483647) / null,\n)\n```\n\nFor the range fields (revokedCertsRange, removedFromCRLCertsRange), each entry is startingNumber || endingNumber.\n\nWith the `NEW2` structures, we will need 2 additional bytes for empty ranges.",
+          "createdAt": "2026-12-15T05:29:32Z",
+          "updatedAt": "2026-12-15T12:43:04Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "Let's discuss.\n\nLet's also try to freeze the draft content at some point, so maybe better if this point waits for a later version.",
+          "createdAt": "2026-12-15T08:34:24Z",
+          "updatedAt": "2026-12-15T08:34:24Z"
+        },
+        {
+          "author": "xipki",
+          "authorAssociation": "COLLABORATOR",
+          "body": "It makes sense to discuss it in v-03.",
+          "createdAt": "2026-12-15T09:39:08Z",
+          "updatedAt": "2026-12-15T09:39:08Z"
+        },
+        {
+          "author": "marco-tiloca-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "(Agreed: not urgent for version -02)\n\nWhen considering the `NEW2` structures, why is the field `dateLength` not present anymore within `RevokedCertsControl` ?\n\nAlso, I guess that `revokedCerts` and `revokedCertsRange` cannot both be non-`null`, and similarly `removedFromCRLCerts` and `removedFromCRLCertsRange` cannot both be non-`null`.",
+          "createdAt": "2026-12-15T12:02:44Z",
+          "updatedAt": "2026-12-15T12:02:44Z"
+        },
+        {
+          "author": "lijun-nio",
+          "authorAssociation": "OWNER",
+          "body": "> (Agreed: not urgent for version -02)\n> \n> When considering the `NEW2` structures, why is the field `dateLength` not present anymore within `RevokedCertsControl` ?\n> \n> Also, I guess that `revokedCerts` and `revokedCertsRange` cannot both be non-`null`, and similarly `removedFromCRLCerts` and `removedFromCRLCertsRange` cannot both be non-`null`.\n\nWas typo. Now it is there.",
+          "createdAt": "2026-12-15T12:43:37Z",
+          "updatedAt": "2026-12-15T12:43:37Z"
+        },
+        {
+          "author": "lijun-nio",
+          "authorAssociation": "OWNER",
+          "body": "We need more discussion about the support of C509 certificates. It is quite different than the traditional PKI.\nA CA (co-signer) may have 1 to 2^16 - 1 active logs, each log has an ID, and leafs with index 1...n (<= 2^48 - 1), the serial number of a leaf is constructed as SN = log-id << 48 || leaf-index.\n\nIf we have one PerIssuerRevokedCerts for each CA, then each entry have the SN. This is not efficient:\n1) the log-id  (1-2 bytes per entry) is redundant.\n2) finding whether a serial number is in the list is efficient.\n\nAnother approach is to define a new NameVariant type, for the issuer field. The name name values consists then an array [X.509/C509 Name, internal-id (log id in case MTC)]\n\n",
+          "createdAt": "2026-12-15T14:54:32Z",
+          "updatedAt": "2026-12-15T14:54:32Z"
         }
       ]
     }
@@ -2273,13 +2377,13 @@
       "labels": [],
       "body": "See #39 ",
       "createdAt": "2026-11-30T19:20:35Z",
-      "updatedAt": "2026-12-10T00:39:27Z",
+      "updatedAt": "2026-12-15T15:09:37Z",
       "baseRepository": "lijun-nio/idc509rev",
       "baseRefName": "main",
       "baseRefOid": "8a34532641a6ab7a62e40a8480574435a289a4fe",
       "headRepository": "lijun-nio/idc509rev",
       "headRefName": "ligefei-feedback",
-      "headRefOid": "d8e39864bec7c43554732cd0630f04912ab63751",
+      "headRefOid": "89477e6f0a5426a0ff762b64ecce46c0e954fdce",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -2312,6 +2416,62 @@
           "body": "Thanks, Lijun. On the sort bit: yes. I'd keep the bit numbering and say bit 0 MUST be set, with receivers rejecting a CRL where it is clear. The flags value 0x03 in the four CRL examples then stays valid and no example needs re-signing. Lines 413, 429 and 1145 and the change-log entry need the matching edit.\r\n\r\nOn 1871f35: my point 1 was not about SHOULD versus MUST, but that invalidityDate should not replace the revocation date at all. With the MUST, a C509 CRL or OCSP response carries an earlier date for a certificate than the X.509 CRL from the same CA, and that date can precede earlier CRLs, which RFC 5280 Section 5.3.2 says it SHOULD NOT. The mapping is also still not reversible, since the processing date is lost. I'd prefer not carrying invalidityDate, as highlunder also suggested. If you keep the rule, please say that it departs from RFC 5280 Section 5.3.2 and keep the sentence on reversibility.\r\n\r\nOn extensionID: Section 8.8 of the C509 draft reserves [65536, 2^63-1] for Future Use, and RFC 8126 Section 6 defines reserved values as not available for assignment. Dropping \"and Future Use\" from the sentence at line 235 fixes it.\r\n\r\nOn d8e3986: fine to drop. A follow-up could say that a C509 CRL entry for an issuer other than authoritySubject applies to a certificate only when its cRLDistributionPoints names authoritySubject in cRLIssuer (RFC 5280 Section 6.3.3 (b)(1)), since there is no IDP extension to check.",
           "createdAt": "2026-12-10T00:39:27Z",
           "updatedAt": "2026-12-10T00:39:27Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "@lijun-nio @xipki Great if you can write a line when the PR is frozen, then we can review and merge",
+          "createdAt": "2026-12-15T09:11:26Z",
+          "updatedAt": "2026-12-15T09:11:26Z"
+        },
+        {
+          "author": "xipki",
+          "authorAssociation": "COLLABORATOR",
+          "body": "@rikard-sics @highlunder @marco-tiloca-sics @comsats Please review. I do not have any changes to this PR.",
+          "createdAt": "2026-12-15T09:14:36Z",
+          "updatedAt": "2026-12-15T09:14:36Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "> @rikard-sics @highlunder @marco-tiloca-sics @comsats Please review. I do not have any changes to this PR.\r\n\r\nOkay, so no further changes planned?\r\n\r\nYes, then let us review",
+          "createdAt": "2026-12-15T09:16:12Z",
+          "updatedAt": "2026-12-15T09:16:12Z"
+        },
+        {
+          "author": "xipki",
+          "authorAssociation": "COLLABORATOR",
+          "body": "> > @rikard-sics @highlunder @marco-tiloca-sics @comsats Please review. I do not have any changes to this PR.\r\n> \r\n> Okay, so no further changes planned?\r\n> \r\n> Yes, then let us review\r\n\r\nNO changes planned.",
+          "createdAt": "2026-12-15T09:17:47Z",
+          "updatedAt": "2026-12-15T09:17:47Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "> > > @rikard-sics @highlunder @marco-tiloca-sics @comsats Please review. I do not have any changes to this PR.\r\n> > \r\n> > \r\n> > Okay, so no further changes planned?\r\n> > Yes, then let us review\r\n> \r\n> NO changes planned.\r\n\r\nOkay, I just wanted to double check since you did 6 commits just some hours ago\r\n\r\nBut, yes, then let us review",
+          "createdAt": "2026-12-15T09:20:09Z",
+          "updatedAt": "2026-12-15T09:20:09Z"
+        },
+        {
+          "author": "marco-tiloca-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "I previously reviewed this PR and now also the commits on December 15; I think it's good to merge.",
+          "createdAt": "2026-12-15T11:21:43Z",
+          "updatedAt": "2026-12-15T11:21:43Z"
+        },
+        {
+          "author": "marco-tiloca-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "A few comments to consider in the future (we can open new issues after merging the PR):\r\n\r\n* Commit 0758365\r\n\r\n  In the new Section \"Revocation Date\", I think that the first two paragraphs can be editorially simplified by drawing a hard line between:\r\n\r\n  * This is how it works here and what these fields mean here ...\r\n\r\n  * By comparison, analogous information is provided in X.509 CRL/OCSP messages as follows ...\r\n\r\n  In the current text, I found the two things quite intertwined and requiring to read the text multiple times to understand.\r\n\r\n  I am also not sure of the meaning of \"the date on which the issuer processed the revocation\", although it seems to mean the date when the present CRL/OCSP response is produced.\r\n\r\n  Examples of field values in the different possible circumstances would also help (e.g., when the certificate has to be considered revoked starting from the revocation processing, or instead from a earlier time).\r\n\r\n* commit 363c431\r\n\r\n  The new text says:\r\n\r\n  > If a serial number appears more than once in `revokedCerts` or `removedFromCRLCerts`, or in both, the result of a lookup is undefined.\r\n\r\n  An altertive is that, after the first occurrence of a serial number, the consumer must ignore any additional occurrence.\r\n",
+          "createdAt": "2026-12-15T11:23:08Z",
+          "updatedAt": "2026-12-15T11:23:08Z"
+        },
+        {
+          "author": "lijun-nio",
+          "authorAssociation": "OWNER",
+          "body": "> A few comments to consider in the future (we can open new issues after merging the PR):\r\n> \r\n>     * Commit [0758365](https://github.com/lijun-nio/idc509rev/commit/07583658f0e1d3b79fab7555a3cf0d44293a199e)\r\n>       In the new Section \"Revocation Date\", I think that the first two paragraphs can be editorially simplified by drawing a hard line between:\r\n>       \r\n>       * This is how it works here and what these fields mean here ...\r\n>       * By comparison, analogous information is provided in X.509 CRL/OCSP messages as follows ...\r\n>       \r\n>       In the current text, I found the two things quite intertwined and requiring to read the text multiple times to understand.\r\n>       I am also not sure of the meaning of \"the date on which the issuer processed the revocation\", although it seems to mean the date when the present CRL/OCSP response is produced.\r\n>       Examples of field values in the different possible circumstances would also help (e.g., when the certificate has to be considered revoked starting from the revocation processing, or instead from a earlier time).\r\n> \r\n>     * commit [363c431](https://github.com/lijun-nio/idc509rev/commit/363c431ed71c98b500e75d2a0e753ea06f9c0555)\r\n>       The new text says:\r\n>       > If a serial number appears more than once in `revokedCerts` or `removedFromCRLCerts`, or in both, the result of a lookup is undefined.\r\n>       \r\n>       \r\n>       An altertive is that, after the first occurrence of a serial number, the consumer must ignore any additional occurrence.\r\n\r\nSee the new commit.",
+          "createdAt": "2026-12-15T15:09:37Z",
+          "updatedAt": "2026-12-15T15:09:37Z"
         }
       ],
       "reviews": [
@@ -2327,6 +2487,19 @@
           "createdAt": "2026-12-08T14:25:18Z",
           "updatedAt": "2026-12-08T14:25:18Z",
           "comments": []
+        },
+        {
+          "id": "PRR_kwDOTDu4zs8AAAABenurpA",
+          "commit": {
+            "abbreviatedOid": "0a73e8c"
+          },
+          "author": "marco-tiloca-sics",
+          "authorAssociation": "COLLABORATOR",
+          "state": "APPROVED",
+          "body": "",
+          "createdAt": "2026-12-15T11:21:13Z",
+          "updatedAt": "2026-12-15T11:21:13Z",
+          "comments": []
         }
       ]
     },
@@ -2335,24 +2508,26 @@
       "id": "PR_kwDOTDu4zs8AAAABVJnmSg",
       "title": "c509rev: follow the restructured messages and enforce the content rules",
       "url": "https://github.com/lijun-nio/idc509rev/pull/42",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "highlunder",
       "authorAssociation": "COLLABORATOR",
       "assignees": [],
       "labels": [],
       "body": "## Summary\n\nUpdates the `c509rev` reference implementation to the current structures of the draft and to the rules for the contents of CRLs and OCSP messages. Only files under `c509rev/` change.\n\nTwo commits:\n\n1. **Structures (as on `main`).**\n   - Certificate identifiers are `HashedId` values: the leading 8 to 64 bytes of the hash. A receiver compares as many bytes as it received.\n   - Certificates are named by their `SerialNumber` (1 to 20 bytes) instead of a serial number hash.\n   - Names in a CRL are `NameVariant` values, and carried chains are `CertChainVariant` values (types 0 and 4).\n   - The CRL type is `C509CertificateList`. The OCSP request types are Basic (1), signed when `signatureAlgorithm` is not null, and Simple (2).\n   - The nonce is 16 to 128 bytes.\n\n2. **Content rules (as added by #40).**\n   - The decoder rejects:\n     - input that is not deterministically encoded;\n     - a `signatureAlgorithm` that does not produce a signature (5, 14, 15, 16);\n     - an extension that appears twice in one extensions field;\n     - a serial number with a leading zero byte;\n     - time values that overflow;\n     - CRL lists that are empty instead of `null`, and entries without `revokedCertsControl`;\n     - an issuer or a serial number that appears more than once;\n     - entries flagged as sorted that are not in strictly ascending order.\n   - `RevokedCertsControl::for_entries` derives `flags`, the smallest `serialNumberLength` and `dateLength`, and `baseDate` from the entries. `C509CertificateList::validate` reports a CRL that a sender must not produce, and `sign` refuses it.\n   - The new `check` module compares the first carried certificate with `requestorCertHash` / `responderCertHash`, and a response with the request it answers (not an Error response, same `hashAlgorithm`, `issuerCertHash` values from the request, nonce echoed).\n\nBecause the decoder requires that a decoded object encodes back to its input, a signature is verified over the bytes as received.\n\n## Relation to #40\n\nThe example data in the tests is that of `main`. This branch merges cleanly with `ligefei-feedback`, and the fourteen example files in `examples-version-02/` of #40 decode with this code; the eleven signed ones verify with the keys in that directory. Replacing the example data in the tests with the files of #40 is a follow-up for when #40 is merged.\n\nWith this change the statement in Implementation Status, that the encoder output matches the examples byte for byte, holds again for the examples on `main`.\n\n## Not covered\n\nStated in `c509rev/README.md`. In short:\n\n- Left to the caller: critical extensions that are not recognised, checks of `thisUpdate` / `nextUpdate` / `producedAt` against the current time, matching a response against hashes the client computed itself and against the serial numbers it asked about, the treatment of reason codes, and the sender rules for OCSP messages (`validate` covers CRLs).\n- The decoder accepts some CRLs a sender must not produce (reserved `flags` bits, lengths larger than needed, an `issuer` equal to `authoritySubject`, removed entries in a full CRL, a `baseDate` with `dateLength` 0). `validate` reports them.\n- The certificate hash of a type 3 certificate in a C509 chain is not checked, as the DER-encoded X.509 certificate is not reconstructed.\n- Extensions are carried as identifier and encoded value and are not interpreted.\n\n## Change in the size example\n\n`cargo run --example sizes` now builds its CRLs with `for_entries`, so the size of an entry follows from the serial numbers and dates (3 bytes for one entry, 7 bytes at 10000 entries with the values used there) instead of a fixed layout. The OCSP sizes are unchanged.\n\n## Testing\n\n    cargo test --manifest-path c509rev/Cargo.toml --all-targets\n    cargo build --manifest-path c509rev/Cargo.toml --all-targets\n\n84 tests pass, no warnings. All fourteen examples of the draft on `main` decode and re-encode to the same bytes, the eleven signed ones verify with the keys of the example certificates, and the CRL example signed with the published CA key is reproduced. Each rejection has a test with a modified example.\n\n\ud83e\udd16 In cooperation with [Claude Code](https://claude.com/claude-code) ",
       "createdAt": "2026-12-08T14:13:24Z",
-      "updatedAt": "2026-12-09T09:54:39Z",
+      "updatedAt": "2026-12-15T08:39:46Z",
       "baseRepository": "lijun-nio/idc509rev",
       "baseRefName": "main",
       "baseRefOid": "8a34532641a6ab7a62e40a8480574435a289a4fe",
       "headRepository": "lijun-nio/idc509rev",
       "headRefName": "c509rev/draft-02",
       "headRefOid": "250806a9e4c385baa6edc54bd5b8b50a7917649b",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "closedAt": "2026-12-15T08:39:46Z",
+      "mergedAt": "2026-12-15T08:39:46Z",
+      "mergedBy": "rikard-sics",
+      "mergeCommit": {
+        "oid": "e746eff0f1da6cb48fadeacc7533add2ab2074f2"
+      },
       "comments": [
         {
           "author": "rikard-sics",
@@ -2367,6 +2542,13 @@
           "body": "Check draft: What is this implementation aligned with, is it consistent with what we state in the draft?",
           "createdAt": "2026-12-09T09:54:39Z",
           "updatedAt": "2026-12-09T09:54:39Z"
+        },
+        {
+          "author": "rikard-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "I will go ahead and merge this.",
+          "createdAt": "2026-12-15T08:39:20Z",
+          "updatedAt": "2026-12-15T08:39:20Z"
         }
       ],
       "reviews": []
