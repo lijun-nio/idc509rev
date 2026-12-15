@@ -1,0 +1,42 @@
+  0: 89             # C509OCSPRequest=array[9]
+  1:   01             # [0]. ocspRequestType=BasicOCSPRequest (1)
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   2F             # [2]. hashAlgorithm=SHA256 (-16)
+  4:   58 20          # [3]. nonce=byte[32]
+  6:     1111111111111111111111111111111111111111111111111111111111
+ 35:     111111
+ 38:   80             # [4]. extensions=array[0]
+ 39:   86             # [5]. requests=array[6]
+                        #---PerIssuerRequests[0]---
+ 40:     50             # [0]. issuerCertHash=byte[16]
+ 41:       0ADD7E90492F2355877BC3DB7FE81D00
+ 57:     80             # [1]. extensions=array[0]
+ 58:     86             # [2]. singleRequests=array[6]
+                          #---SingleCertRequests[0]---
+ 59:       50             # [0]. serialNumber=byte[16]
+ 60:         12341234123412341234123412341234
+ 76:       80             # [1]. extensions=array[0]
+                          #---SingleCertRequests[1]---
+ 77:       50             # [2]. serialNumber=byte[16]
+ 78:         34563456345634563456345634563456
+ 94:       80             # [3]. extensions=array[0]
+                          #---SingleCertRequests[2]---
+ 95:       50             # [4]. serialNumber=byte[16]
+ 96:         56785678567856785678567856785678
+112:       80             # [5]. extensions=array[0]
+                        #---PerIssuerRequests[1]---
+113:     50             # [3]. issuerCertHash=byte[16]
+114:       22222222222222222222222222222222
+130:     80             # [4]. extensions=array[0]
+131:     82             # [5]. singleRequests=array[2]
+                          #---SingleCertRequests[0]---
+132:       50             # [0]. serialNumber=byte[16]
+133:         22332233223322332233223322332233
+149:       80             # [1]. extensions=array[0]
+150:   50             # [6]. requestorCertHash=byte[16]
+151:     1199CDFD23AB4ADD8E0BE781A9A5C107
+167:   F6             # [7]. requestorCerts=<null>
+168:   58 40          # [8]. signatureValue=byte[64]
+170:     58C55DDAF2B820C5814FE540C616E769381C8DA63D000E71A860BD1833
+199:     F5BE2A2DB6D04DE871496ACEFDE8647D16B9ABE2E95E6C055FF8CB4942
+228:     313AE0135305

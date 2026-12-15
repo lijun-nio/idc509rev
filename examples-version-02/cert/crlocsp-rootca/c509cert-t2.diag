@@ -1,0 +1,30 @@
+  0: 8B             # C509Certificate=array[11]
+  1:   02             # [0]. certificate type=2
+  2:   41             # [1]. certificateSerialNumber=byte[1]
+  3:     01
+  4:   05             # [2]. signature alg=unsigned (5)
+  5:   F6             # [3]. issuer=<null>
+  6:   1A 67748580    # [4]. notBefore=1735689600:
+                      #      2025-01-01T00:00:00Z
+ 11:   1A 6B36EC7F    # [5]. notAfter=1798761599:
+                      #      2026-12-31T23:59:59Z
+ 16:   73             # [6]. subject=char[19]
+ 17:     746573742063726C6F6373702D726F6F # "test crlocsp-roo"
+ 33:     746361                           # "tca"
+ 36:   0C             # [7]. subjectPublicKeyAlg=Ed25519 (12)
+ 37:   58 20          # [8]. subject public key=EC point=byte[32]
+ 39:     5F5AF20075880128EDEC976A85F2007086F2150542076DC2995EF1A7A3
+ 68:     3D8C9D
+ 71:   86             # [9]. extensions=array[6]
+                        #---extension[0]---
+ 72:     01             # [0]. type=SubjectKeyIdentifier (1)
+ 73:     54             # [1]. value=byte[20]
+ 74:       751723545622D4FC0C86E1F53578993F99653578
+                        #---extension[1]---
+ 94:     21             # [2]. type=KeyUsage, critical (-2)
+ 95:     18 60          # [3]. value=96: [keyCertSign, cRLSign]
+                        #---extension[2]---
+ 97:     23             # [4]. type=BasicConstraints, critical (-4)
+ 98:     20             # [5]. value=-1: CA: true,
+                        #      pathLenConstraint: unlimited
+ 99:   40             # [10]. signature value=byte[0]

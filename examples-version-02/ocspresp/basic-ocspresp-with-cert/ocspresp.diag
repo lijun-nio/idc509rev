@@ -1,0 +1,78 @@
+  0: 8A             # C509OCSPResponse=array[10]
+  1:   01             # [0]. ocspResponseType=C509BasicOCSPResponse
+                      #      (1)
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   2F             # [2]. hashAlgorithm=SHA256 (-16)
+  4:   58 20          # [3]. nonce=byte[32]
+  6:     1111111111111111111111111111111111111111111111111111111111
+ 35:     111111
+ 38:   50             # [4]. responderCertHash=byte[16]
+ 39:     AB2302A2C45A3E3B2AD2EC985FD680D3
+ 55:   1A 67C4F100    # [5]. producedAt=1740960000:
+                      #      2025-03-03T00:00:00Z
+ 60:   80             # [6]. extensions=array[0]
+ 61:   86             # [7]. responses=array[6]
+                        #---PerIssuerResponses[0]---
+ 62:     50             # [0]. issuerCertHash=byte[16]
+ 63:       0ADD7E90492F2355877BC3DB7FE81D00
+ 79:     80             # [1]. extensions=array[0]
+ 80:     8F             # [2]. singleResponses=array[15]
+                          #---SingleCertResponses[0]---
+ 81:       50             # [0]. serialNumber=byte[16]
+ 82:         12341234123412341234123412341234
+ 98:       00             # [1]. certStatus=good (0)
+ 99:       39 707F        # [2]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+102:       19 6270        # [3]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+105:       80             # [4]. extensions=array[0]
+                          #---SingleCertResponses[1]---
+106:       50             # [5]. serialNumber=byte[16]
+107:         34563456345634563456345634563456
+123:       01             # [6]. certStatus=not-issued (1)
+124:       39 707F        # [7]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+127:       19 6270        # [8]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+130:       80             # [9]. extensions=array[0]
+                          #---SingleCertResponses[2]---
+131:       50             # [10]. serialNumber=byte[16]
+132:         56785678567856785678567856785678
+148:       82             # [11]. certStatus=array[2]
+149:         1A 67C32F00    # [0]. revocationTime=1740844800:
+                            #      2025-03-01T16:00:00Z
+154:         04             # [1]. revocationReason=superseded (4)
+155:       39 707F        # [12]. thisUpdate=-28800:
+                          #       2025-03-02T16:00:00Z
+158:       19 6270        # [13]. nextUpdate=25200:
+                          #       2025-03-03T07:00:00Z
+161:       80             # [14]. extensions=array[0]
+                        #---PerIssuerResponses[1]---
+162:     50             # [3]. issuerCertHash=byte[16]
+163:       22222222222222222222222222222222
+179:     80             # [4]. extensions=array[0]
+180:     85             # [5]. singleResponses=array[5]
+                          #---SingleCertResponses[0]---
+181:       50             # [0]. serialNumber=byte[16]
+182:         22332233223322332233223322332233
+198:       02             # [1]. certStatus=unknown (2)
+199:       39 707F        # [2]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+202:       19 6270        # [3]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+205:       80             # [4]. extensions=array[0]
+206:   82             # [8]. responderCerts=array[2]
+207:     04             # Type=C509 (4)
+208:     58 C5          # Chain(COSE_C509)=byte[197]
+210:       8B024212350C6F746573742063726C6F6373702D63611A6775D7001A
+238:       69570A806E6F6373702D726573706F6E6465720C582081947BBC248A
+266:       AC79738211A8D75BF92CB777D994073DF23AE06380EF2C5739768801
+294:       54A50FFCF44AF6195ACBE3B639C47B93183FD7372E210107540AC586
+322:       DCD9A3D33D0544FF821DC1556BA7E7E35D270958409B7407F5733D74
+350:       1DF65297A5D42ADE6D84A25CA32D1B2126D427E68ABC9D8BC7E49C3F
+378:       99D2D40EE5EFFA3B82C2035194E927E9D175A3763E78BDCF173FAAE0
+406:       0B
+407:   58 40          # [9]. signature value=byte[64]
+409:     C0A8BF4AD48896C63324E8559F1522FE25C7DA77320100EE405CCCC59E
+438:     E3F4AF2A7BE28DDFA34115A20A9E3318851E8BD8563D2622E7F58E1C4F
+467:     0DBD693C6E03

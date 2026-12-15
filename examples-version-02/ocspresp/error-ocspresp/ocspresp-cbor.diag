@@ -1,0 +1,4 @@
+0: 82                    # array[2]
+1:   00                    # [0]=simple-uint(0)
+2:   06                    # [1]=simple-uint(6)
+3: 

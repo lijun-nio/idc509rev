@@ -1,0 +1,68 @@
+  0: 8A             # C509OCSPResponse=array[10]
+  1:   01             # [0]. ocspResponseType=C509BasicOCSPResponse
+                      #      (1)
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   2F             # [2]. hashAlgorithm=SHA256 (-16)
+  4:   58 20          # [3]. nonce=byte[32]
+  6:     1111111111111111111111111111111111111111111111111111111111
+ 35:     111111
+ 38:   50             # [4]. responderCertHash=byte[16]
+ 39:     AB2302A2C45A3E3B2AD2EC985FD680D3
+ 55:   1A 67C4F100    # [5]. producedAt=1740960000:
+                      #      2025-03-03T00:00:00Z
+ 60:   80             # [6]. extensions=array[0]
+ 61:   86             # [7]. responses=array[6]
+                        #---PerIssuerResponses[0]---
+ 62:     50             # [0]. issuerCertHash=byte[16]
+ 63:       0ADD7E90492F2355877BC3DB7FE81D00
+ 79:     80             # [1]. extensions=array[0]
+ 80:     8F             # [2]. singleResponses=array[15]
+                          #---SingleCertResponses[0]---
+ 81:       50             # [0]. serialNumber=byte[16]
+ 82:         12341234123412341234123412341234
+ 98:       00             # [1]. certStatus=good (0)
+ 99:       39 707F        # [2]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+102:       19 6270        # [3]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+105:       80             # [4]. extensions=array[0]
+                          #---SingleCertResponses[1]---
+106:       50             # [5]. serialNumber=byte[16]
+107:         34563456345634563456345634563456
+123:       01             # [6]. certStatus=not-issued (1)
+124:       39 707F        # [7]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+127:       19 6270        # [8]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+130:       80             # [9]. extensions=array[0]
+                          #---SingleCertResponses[2]---
+131:       50             # [10]. serialNumber=byte[16]
+132:         56785678567856785678567856785678
+148:       82             # [11]. certStatus=array[2]
+149:         1A 67C32F00    # [0]. revocationTime=1740844800:
+                            #      2025-03-01T16:00:00Z
+154:         04             # [1]. revocationReason=superseded (4)
+155:       39 707F        # [12]. thisUpdate=-28800:
+                          #       2025-03-02T16:00:00Z
+158:       19 6270        # [13]. nextUpdate=25200:
+                          #       2025-03-03T07:00:00Z
+161:       80             # [14]. extensions=array[0]
+                        #---PerIssuerResponses[1]---
+162:     50             # [3]. issuerCertHash=byte[16]
+163:       22222222222222222222222222222222
+179:     80             # [4]. extensions=array[0]
+180:     85             # [5]. singleResponses=array[5]
+                          #---SingleCertResponses[0]---
+181:       50             # [0]. serialNumber=byte[16]
+182:         22332233223322332233223322332233
+198:       02             # [1]. certStatus=unknown (2)
+199:       39 707F        # [2]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+202:       19 6270        # [3]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+205:       80             # [4]. extensions=array[0]
+206:   F6             # [8]. responderCerts=<null>
+207:   58 40          # [9]. signature value=byte[64]
+209:     C9FD549CF8A9B7A79E1E7A0C28B1C61E65DCE2D312F41037DF34D372BF
+238:     92E69BEE7B2E23ECFA8A5C2342B9907ECE3B38A6EE1E1F474CD2E6419D
+267:     BB5DB738B106

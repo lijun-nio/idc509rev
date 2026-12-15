@@ -1,0 +1,25 @@
+  0: 8E             # C509OCSPResponse=array[14]
+  1:   02             # [0]. ocspResponseType=C509SimpleOCSPResponse
+                      #      (2)
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   2F             # [2]. hashAlgorithm=SHA256 (-16)
+  4:   58 20          # [3]. nonce=byte[32]
+  6:     1111111111111111111111111111111111111111111111111111111111
+ 35:     111111
+ 38:   50             # [4]. responderCertHash=byte[16]
+ 39:     AB2302A2C45A3E3B2AD2EC985FD680D3
+ 55:   50             # [5]. issuerCertHash=byte[16]
+ 56:     0ADD7E90492F2355877BC3DB7FE81D00
+ 72:   50             # [6]. serialNumber=byte[16]
+ 73:     12341234123412341234123412341234
+ 89:   00             # [7]. certStatus=good (0)
+ 90:   1A 67C4F100    # [8]. producedAt=1740960000:
+                      #      2025-03-03T00:00:00Z
+ 95:   39 707F        # [9]. thisUpdate=-28800: 2025-03-02T16:00:00Z
+ 98:   19 6270        # [10]. nextUpdate=25200: 2025-03-03T07:00:00Z
+101:   80             # [11]. extensions=array[0]
+102:   F6             # [12]. responderCerts=<null>
+103:   58 40          # [13]. signatureValue=byte[64]
+105:     59091795D78EA23FA1F52D03CAAB732B39B4B13D55FCCE136AFD08F05C
+134:     9CF85D9DAE5C58973C0C5ACB26FC22CA0D5D359BBD67148892E28F1DB7
+163:     3EC398A7A10E

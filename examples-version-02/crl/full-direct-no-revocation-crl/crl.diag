@@ -1,0 +1,20 @@
+  0: 8B             # C509CertificateList=array[11]
+  1:   00             # [0]. crlType=0
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   82             # [2]. authoritySubject=array[2]
+  4:     04             # Type=C509 (4)
+  5:     6F             # Name=char[15]
+  6:       746573742063726C6F6373702D6361 # "test crlocsp-ca"
+ 21:   54             # [3]. authorityKeyIdentifier=byte[20]
+ 22:     0AC586DCD9A3D33D0544FF821DC1556BA7E7E35D
+ 42:   01             # [4]. crlNumber=1
+ 43:   1A 6775D700    # [5]. thisUpdate=1735776000:
+                      #      2025-01-02T00:00:00Z
+ 48:   1A 00093A80    # [6]. nextUpdate=604800: 2025-01-09T00:00:00Z
+ 53:   F6             # [7]. baseCrlNumber=<null>
+ 54:   80             # [8]. crlExtensions=array[0]
+ 55:   F6             # [9]. revokedCertsList: <null>
+ 56:   58 40          # [10]. signature value=byte[64]
+ 58:     7D4476AAD96673695590EB2302FF19B5720DD7B2633122699847351D60
+ 87:     54A8026DD4B81B768452B6D9052B0BBFC2275290EBE6EAAC5456E2EB85
+116:     FCC545BFE70A

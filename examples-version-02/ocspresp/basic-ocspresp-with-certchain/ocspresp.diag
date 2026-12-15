@@ -1,0 +1,88 @@
+  0: 8A             # C509OCSPResponse=array[10]
+  1:   01             # [0]. ocspResponseType=C509BasicOCSPResponse
+                      #      (1)
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   2F             # [2]. hashAlgorithm=SHA256 (-16)
+  4:   58 20          # [3]. nonce=byte[32]
+  6:     1111111111111111111111111111111111111111111111111111111111
+ 35:     111111
+ 38:   50             # [4]. responderCertHash=byte[16]
+ 39:     AB2302A2C45A3E3B2AD2EC985FD680D3
+ 55:   1A 67C4F100    # [5]. producedAt=1740960000:
+                      #      2025-03-03T00:00:00Z
+ 60:   80             # [6]. extensions=array[0]
+ 61:   86             # [7]. responses=array[6]
+                        #---PerIssuerResponses[0]---
+ 62:     50             # [0]. issuerCertHash=byte[16]
+ 63:       0ADD7E90492F2355877BC3DB7FE81D00
+ 79:     80             # [1]. extensions=array[0]
+ 80:     8F             # [2]. singleResponses=array[15]
+                          #---SingleCertResponses[0]---
+ 81:       50             # [0]. serialNumber=byte[16]
+ 82:         12341234123412341234123412341234
+ 98:       00             # [1]. certStatus=good (0)
+ 99:       39 707F        # [2]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+102:       19 6270        # [3]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+105:       80             # [4]. extensions=array[0]
+                          #---SingleCertResponses[1]---
+106:       50             # [5]. serialNumber=byte[16]
+107:         34563456345634563456345634563456
+123:       01             # [6]. certStatus=not-issued (1)
+124:       39 707F        # [7]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+127:       19 6270        # [8]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+130:       80             # [9]. extensions=array[0]
+                          #---SingleCertResponses[2]---
+131:       50             # [10]. serialNumber=byte[16]
+132:         56785678567856785678567856785678
+148:       82             # [11]. certStatus=array[2]
+149:         1A 67C32F00    # [0]. revocationTime=1740844800:
+                            #      2025-03-01T16:00:00Z
+154:         04             # [1]. revocationReason=superseded (4)
+155:       39 707F        # [12]. thisUpdate=-28800:
+                          #       2025-03-02T16:00:00Z
+158:       19 6270        # [13]. nextUpdate=25200:
+                          #       2025-03-03T07:00:00Z
+161:       80             # [14]. extensions=array[0]
+                        #---PerIssuerResponses[1]---
+162:     50             # [3]. issuerCertHash=byte[16]
+163:       22222222222222222222222222222222
+179:     80             # [4]. extensions=array[0]
+180:     85             # [5]. singleResponses=array[5]
+                          #---SingleCertResponses[0]---
+181:       50             # [0]. serialNumber=byte[16]
+182:         22332233223322332233223322332233
+198:       02             # [1]. certStatus=unknown (2)
+199:       39 707F        # [2]. thisUpdate=-28800:
+                          #      2025-03-02T16:00:00Z
+202:       19 6270        # [3]. nextUpdate=25200:
+                          #      2025-03-03T07:00:00Z
+205:       80             # [4]. extensions=array[0]
+206:   82             # [8]. responderCerts=array[2]
+207:     04             # Type=C509 (4)
+208:     82             # Chain(COSE_C509)=array[2]
+209:       58 C5          # [0]. C509CertData=byte[197]
+211:         8B024212350C6F746573742063726C6F6373702D63611A6775D700
+238:         1A69570A806E6F6373702D726573706F6E6465720C582081947BBC
+265:         248AAC79738211A8D75BF92CB777D994073DF23AE06380EF2C5739
+292:         76880154A50FFCF44AF6195ACBE3B639C47B93183FD7372E210107
+319:         540AC586DCD9A3D33D0544FF821DC1556BA7E7E35D270958409B74
+346:         07F5733D741DF65297A5D42ADE6D84A25CA32D1B2126D427E68ABC
+373:         9D8BC7E49C3F99D2D40EE5EFFA3B82C2035194E927E9D175A3763E
+400:         78BDCF173FAAE00B
+408:       58 CA          # [1]. C509CertData=byte[202]
+410:         8B0241010C73746573742063726C6F6373702D726F6F7463611A67
+437:         7485801A6B36EC7F6F746573742063726C6F6373702D63610C5820
+464:         5EF8A355A001A7C50D23494701208131A4BB2AB920D40BFB0EE1F6
+491:         AB28FF74008801540AC586DCD9A3D33D0544FF821DC1556BA7E7E3
+518:         5D21186023010754751723545622D4FC0C86E1F53578993F996535
+545:         7858404DD5D4AD3B4BF601D737AEE348A428999A8FF59DFDE58383
+572:         23E94FFEF40846D70C0D93A6A8883E8CF48B8F71CEF874985D2BEB
+599:         BA073F3D66409EBC3EC36BB809
+612:   58 40          # [9]. signature value=byte[64]
+614:     229137624B9AC5AFD342D815E7BBC3A00C9A300214D9D9458E516DC297
+643:     173773BB9107D1D4E0034CFA9158CA484A3C28CD0426807D3B25261480
+672:     746CBBB5320B

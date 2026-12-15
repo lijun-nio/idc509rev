@@ -1,0 +1,80 @@
+  0: 89             # C509OCSPRequest=array[9]
+  1:   01             # [0]. ocspRequestType=BasicOCSPRequest (1)
+  2:   0C             # [1]. signatureAlgorithm=Ed25519 (12)
+  3:   2F             # [2]. hashAlgorithm=SHA256 (-16)
+  4:   58 20          # [3]. nonce=byte[32]
+  6:     1111111111111111111111111111111111111111111111111111111111
+ 35:     111111
+ 38:   84             # [4]. extensions=array[4]
+                        #---extension[0]---
+ 39:     18 81          # [0]. type=AcceptOCSPResponseTypes (129)
+ 41:     81             # [1]. value=array[1]
+ 42:       01             # [0]. C509BasicOCSPResponse (1)
+                        #---extension[1]---
+ 43:     18 82          # [2]. type=preferredSignatureAlgorithms
+                        #      (130)
+ 45:     84             # [3]. value=array[4]
+                          #---preferredSignatureAlgorithms[0]---
+ 46:       0C             # [0]. sigIdentifier=Ed25519 (12)
+ 47:       F6             # [1]. pubKeyAlgIdentifiers=<null>
+                          #---preferredSignatureAlgorithms[1]---
+ 48:       00             # [2]. sigIdentifier=ecdsa-with-sha256 (0)
+ 49:       82             # [3]. pubKeyAlgIdentifiers=array[2]
+ 50:         01             # [0]. pubKeyAlgIdentifier=EC public key
+                            #      on curve secp256r1 (1)
+ 51:         18 18          # [1]. pubKeyAlgIdentifier=EC public key
+                            #      on curve brainpoolp256r1 (24)
+ 53:   86             # [5]. requests=array[6]
+                        #---PerIssuerRequests[0]---
+ 54:     50             # [0]. issuerCertHash=byte[16]
+ 55:       0ADD7E90492F2355877BC3DB7FE81D00
+ 71:     80             # [1]. extensions=array[0]
+ 72:     86             # [2]. singleRequests=array[6]
+                          #---SingleCertRequests[0]---
+ 73:       50             # [0]. serialNumber=byte[16]
+ 74:         12341234123412341234123412341234
+ 90:       80             # [1]. extensions=array[0]
+                          #---SingleCertRequests[1]---
+ 91:       50             # [2]. serialNumber=byte[16]
+ 92:         34563456345634563456345634563456
+108:       80             # [3]. extensions=array[0]
+                          #---SingleCertRequests[2]---
+109:       50             # [4]. serialNumber=byte[16]
+110:         56785678567856785678567856785678
+126:       80             # [5]. extensions=array[0]
+                        #---PerIssuerRequests[1]---
+127:     50             # [3]. issuerCertHash=byte[16]
+128:       22222222222222222222222222222222
+144:     80             # [4]. extensions=array[0]
+145:     82             # [5]. singleRequests=array[2]
+                          #---SingleCertRequests[0]---
+146:       50             # [0]. serialNumber=byte[16]
+147:         22332233223322332233223322332233
+163:       80             # [1]. extensions=array[0]
+164:   50             # [6]. requestorCertHash=byte[16]
+165:     1199CDFD23AB4ADD8E0BE781A9A5C107
+181:   82             # [7]. requestorCerts=array[2]
+182:     04             # Type=C509 (4)
+183:     82             # Chain(COSE_C509)=array[2]
+184:       58 C3          # [0]. C509CertData=byte[195]
+186:         8B024212360C6F746573742063726C6F6373702D63611A6775D700
+213:         1A69570A806E6F6373702D726571756573746F720C582004530B17
+240:         64EDD4B4E33AB44AF0F838961C007176D74B6A3546ECB7FD57320D
+267:         D3860154C5CBA591EB10331085FD1CA6CB35B48A8CA26EB2210107
+294:         540AC586DCD9A3D33D0544FF821DC1556BA7E7E35D58401F44EB7A
+321:         C9446DB316D2B60EA149C7CABDDA924112E2D12FB9A03451971863
+348:         75AAF0CD4A1F052213DAC15121B57AC81925A5994ECBA62B3C8841
+375:         ECA82669DD0D
+381:       58 CA          # [1]. C509CertData=byte[202]
+383:         8B0241010C73746573742063726C6F6373702D726F6F7463611A67
+410:         7485801A6B36EC7F6F746573742063726C6F6373702D63610C5820
+437:         5EF8A355A001A7C50D23494701208131A4BB2AB920D40BFB0EE1F6
+464:         AB28FF74008801540AC586DCD9A3D33D0544FF821DC1556BA7E7E3
+491:         5D21186023010754751723545622D4FC0C86E1F53578993F996535
+518:         7858404DD5D4AD3B4BF601D737AEE348A428999A8FF59DFDE58383
+545:         23E94FFEF40846D70C0D93A6A8883E8CF48B8F71CEF874985D2BEB
+572:         BA073F3D66409EBC3EC36BB809
+585:   58 40          # [8]. signatureValue=byte[64]
+587:     32E88B8F18AC8221C70FCC0738995B60F040627E95EC273B2192503BC1
+616:     6A4D96D8139D15E6788112635C8516438C87B5413F687EF4F0DC7F472E
+645:     60B18F5EFA03
