@@ -8,8 +8,8 @@
 //!
 //! SECURITY NOTICE: Test credentials only. Never use in production.
 
-use c509rev::common::Name;
-use c509rev::crl::{C509Crl, CrlInfo};
+use c509rev::common::{Name, NameVariant};
+use c509rev::crl::{C509CertificateList, CrlInfo};
 
 // Fixed PKCS#8 P-256 test key (same as sign.rs tests; test credentials only).
 const P256_PEM: &str = "-----BEGIN PRIVATE KEY-----\n\
@@ -19,11 +19,11 @@ LDeB+bVSvgJWg4BROG/yPW9ChJPA4Fsv6/Y+FYkJtaehDVTfkr5w1t/D\n\
 -----END PRIVATE KEY-----\n";
 
 fn main() {
-    let mut crl = C509Crl {
+    let mut crl = C509CertificateList {
         info: CrlInfo {
             crl_type: 0,
             signature_algorithm: c509rev::registry::SIG_ECDSA_SHA256,
-            authority_subject: Name::Text("test crlocsp-ca".to_string()),
+            authority_subject: NameVariant::C509(Name::Text("test crlocsp-ca".to_string())),
             authority_key_identifier: vec![0u8; 20],
             crl_number: 1,
             this_update: 1735776000,

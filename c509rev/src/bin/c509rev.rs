@@ -17,7 +17,7 @@
 
 use std::process::exit;
 
-use c509rev::crl::C509Crl;
+use c509rev::crl::C509CertificateList;
 use c509rev::ocsp_req::C509OcspRequest;
 use c509rev::ocsp_resp::C509OcspResponse;
 use c509rev::pem;
@@ -71,7 +71,7 @@ fn main() {
     type Verifier = Box<dyn Fn(&[u8]) -> Result<(), c509rev::sign::VerifyError>>;
     let (debug, verifier): (String, Verifier) = match object {
         "crl" => {
-            let o = C509Crl::decode(&bytes).unwrap_or_else(fail_decode);
+            let o = C509CertificateList::decode(&bytes).unwrap_or_else(fail_decode);
             (format!("{o:#?}"), Box::new(move |pk| o.verify(pk)))
         }
         "ocsp-req" => {

@@ -1,50 +1,61 @@
 //! Size harness for the LRev follow-up (experiment E1/E2, Tier 0).
 //!
 //! Emits CSV of encoded byte sizes for C509 OCSP and C509 CRL as a function of
-//! the number of validated certificates (N) and revoked entries (R), in two hash
-//! modes: the draft's truncated identifiers (`spec`: cert hashes `HashId8` = 8 B,
-//! `serialNumberHash` `HashId20` = 20 B) and an untruncated `full` (32 B)
-//! baseline. Hashes/nonces are opaque placeholders (their *length* is what
+//! the number of validated certificates (N) and revoked entries (R), for three
+//! combinations of `HashedId` length and serial number length: `id8-sn8` (the
+//! shortest identifier, 8-byte serial numbers), `id16-sn16` (as in the draft's
+//! examples) and `id32-sn20` (a full SHA-256 value, the longest serial number).
+//! Hashes, serial numbers and nonces are placeholders (their *length* is what
 //! matters for size).
+//!
+//! The CRL has serial numbers 1..=R, revoked one hour apart. Its serial number
+//! and date lengths are the smallest that fit, as `revokedCertsControl`
+//! requires, so the size of an entry grows with R: from 3 bytes (R = 1) to
+//! 7 bytes (R = 10000), reason code included.
 //!
 //!   cargo run --example sizes
 //!
 //! Reference tooling only.
 
 use c509rev::common::Extension;
-use c509rev::crl::{C509Crl, CrlInfo, PerIssuerRevokedCerts, RevokedCert, RevokedCertsControl};
+use c509rev::crl::{C509CertificateList, CrlInfo, PerIssuerRevokedCerts, RevokedCert, RevokedCertsControl};
 use c509rev::ocsp_req::{C509OcspRequest, PerIssuerOCSPRequest, SingleCertRequest};
 use c509rev::ocsp_resp::{
     C509OcspResponse, CertStatus, PerIssuerOCSPResponse, SingleCertResponse,
 };
 
-const SHA256: i64 = 0;
+const SHA256: i64 = -16;
 const ED25519: i64 = 12;
 
 fn h(l: usize) -> Vec<u8> {
     vec![0u8; l]
 }
 
-/// C509 Simple OCSP request (one certificate). `cl` = cert-hash length (HashId8),
-/// `sl` = serialNumberHash length (HashId20).
+/// A serial number of `l` bytes (no leading zero byte).
+fn sn(l: usize) -> Vec<u8> {
+    vec![0x11; l]
+}
+
+/// C509 Simple OCSP request (one certificate). `cl` = `HashedId` length,
+/// `sl` = serial number length.
 fn simple_req(cl: usize, sl: usize) -> usize {
     C509OcspRequest::Simple {
         hash_algorithm: SHA256,
         nonce: Some(vec![0u8; 16]),
         issuer_cert_hash: h(cl),
-        serial_number_hash: h(sl),
+        serial_number: sn(sl),
         extensions: vec![],
     }
     .encode()
     .len()
 }
 
-/// C509 Unsigned OCSP request, one issuer, `n` certificates.
+/// C509 Basic OCSP request, unsigned, one issuer, `n` certificates.
 fn unsigned_req(n: usize, cl: usize, sl: usize) -> usize {
     let singles = (0..n)
-        .map(|_| SingleCertRequest { serial_number_hash: h(sl), extensions: vec![] })
+        .map(|_| SingleCertRequest { serial_number: sn(sl), extensions: vec![] })
         .collect();
-    C509OcspRequest::Unsigned {
+    C509OcspRequest::Basic {
         hash_algorithm: SHA256,
         nonce: Some(vec![0u8; 16]),
         extensions: vec![],
@@ -53,6 +64,7 @@ fn unsigned_req(n: usize, cl: usize, sl: usize) -> usize {
             extensions: vec![],
             single_requests: singles,
         }],
+        signature: None,
     }
     .encode()
     .len()
@@ -62,7 +74,7 @@ fn unsigned_req(n: usize, cl: usize, sl: usize) -> usize {
 fn basic_resp(n: usize, cl: usize, sl: usize) -> usize {
     let singles = (0..n)
         .map(|_| SingleCertResponse {
-            serial_number_hash: h(sl),
+            serial_number: sn(sl),
             cert_status: CertStatus::Good,
             this_update_back: 28800,
             next_update_forward: Some(25200),
@@ -88,20 +100,21 @@ fn basic_resp(n: usize, cl: usize, sl: usize) -> usize {
     .len()
 }
 
-/// C509 CRL, one issuer, `r` revoked certs (2-byte serial, 3-byte date, reason).
+/// C509 CRL, one issuer, `r` revoked certs (serial number, date, reason).
 fn crl(r: usize) -> usize {
-    let revoked = (0..r)
+    let revoked: Vec<RevokedCert> = (1..=r)
         .map(|i| RevokedCert {
             serial: (i as u16).to_be_bytes().to_vec(),
-            revocation_date: 1_735_690_354 + i as u64,
+            revocation_date: 1_735_690_354 + (i as u64) * 3600,
             reason: Some(1),
         })
         .collect();
-    C509Crl {
+    let crl = C509CertificateList {
         info: CrlInfo {
             crl_type: 0,
             signature_algorithm: ED25519,
-            authority_subject: c509rev::common::Name::Text("test crlocsp-ca".into()),
+            authority_subject: c509rev::common::NameVariant::C509(
+                c509rev::common::Name::Text("test crlocsp-ca".into())),
             authority_key_identifier: vec![0u8; 20],
             crl_number: 1,
             this_update: 1_736_208_754,
@@ -109,28 +122,24 @@ fn crl(r: usize) -> usize {
             base_crl_number: None,
             crl_extensions: Vec::<Extension>::new(),
         },
-        revoked_certs_list: Some(vec![PerIssuerRevokedCerts {
+        // `null` when nothing is revoked.
+        revoked_certs_list: (r > 0).then(|| vec![PerIssuerRevokedCerts {
             issuer: None,
-            control: Some(RevokedCertsControl {
-                flags: 0x03,
-                serial_number_length: 2,
-                date_length: 3,
-                base_date: 1_735_690_354,
-            }),
+            control: RevokedCertsControl::for_entries(&revoked, &[], true),
             extensions: vec![],
             revoked,
             removed: vec![],
         }]),
         signature_value: vec![0u8; 64],
-    }
-    .encode()
-    .len()
+    };
+    crl.validate().expect("the CRL follows the rules for a sender");
+    crl.encode().len()
 }
 
 fn main() {
     println!("scenario,N,hashmode,bytes");
-    // (label, cert-hash len, serialNumberHash len): spec = HashId8 + HashId20.
-    for (mode, cl, sl) in [("spec", 8usize, 20usize), ("full", 32usize, 32usize)] {
+    // (label, HashedId length, serial number length).
+    for (mode, cl, sl) in [("id8-sn8", 8usize, 8usize), ("id16-sn16", 16, 16), ("id32-sn20", 32, 20)] {
         println!("simple_req,1,{mode},{}", simple_req(cl, sl));
         for n in 1..=16 {
             println!("unsigned_req,{n},{mode},{}", unsigned_req(n, cl, sl));
@@ -138,7 +147,7 @@ fn main() {
         }
     }
     for r in [0usize, 1, 10, 100, 1000, 10000] {
-        // hashlen N/A for CRL (raw fixed-width serials); use R in the N column.
+        // No hashes in a CRL (fixed-width serial numbers); use R in the N column.
         println!("crl,{r},-,{}", crl(r));
     }
 }

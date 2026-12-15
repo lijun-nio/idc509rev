@@ -1,26 +1,17 @@
 //! Hash algorithms for C509 OCSP, identified by their code points in the IANA
-//! "COSE Algorithms" registry (draft §"Hash Algorithms"), plus the hash dispatch
-//! used to compute `issuerCertHash`, `serialNumberHash`, and the
-//! requestor/responder cert hashes.
+//! "COSE Algorithms" registry (draft §"Hash Algorithms"), and the truncated
+//! identifier `HashedId` (draft §"Identification of Certificates") used for
+//! `issuerCertHash`, `requestorCertHash` and `responderCertHash`.
 //!
 //! The `hashAlgorithm` field takes values from the COSE Algorithms registry
-//! (e.g. SHA-256 = -16), aligned with the C509 certificate draft's
-//! `c5t`/COSE_CertHash. The hash MUST produce an output of at least 20 bytes so
-//! that `HashId20` can be derived; consequently SHA-256/64 (-15) and SHA-1 (-14)
+//! (e.g. SHA-256 = -16). The hash MUST produce an output at least as long as
+//! the `HashedId` values derived from it; SHA-256/64 (-15) and SHA-1 (-14)
 //! MUST NOT be used, and truncated hashes such as SHA-512/256 (-17) SHOULD NOT
-//! be used since `HashId8`/`HashId20` already truncate.
+//! be used since `HashedId` already truncates.
 //!
-//! ## Truncated identifiers (draft §"Truncated Hash Identifiers")
-//! The draft defines two truncated-hash identifier types, and the field decides
-//! the length (not a global toggle):
-//! - `HashId8` ([`CERT_HASH_LEN`]) — the leading 8 bytes, used for the cert
-//!   identity hashes (`issuerCertHash`, `responderCertHash`, `requestorCertHash`)
-//!   where a short identifier is sufficient.
-//! - `HashId20` ([`SERIAL_HASH_LEN`]) — the leading 20 bytes, used for
-//!   `serialNumberHash`, where higher uniqueness lowers the collision risk.
-//!
-//! [`HashLen::Full`] is retained so the hash *mechanism* can be checked against
-//! the full-digest test vectors.
+//! A `HashedId` is the leading 8 to 64 bytes of the hash value. The sender
+//! chooses the length; a receiver compares as many leading bytes as it
+//! received ([`matches_hashed_id`]).
 
 use sha2::{Digest, Sha256, Sha384, Sha512};
 
@@ -39,27 +30,18 @@ pub const SHAKE256: i64 = -45;
 // SHA3-384, SHA3-512, and SM3 are added here once they are registered there.
 // This build computes only the SHA-2 family (see `digest`).
 
-/// `HashId8` length in bytes — cert identity hashes (issuer/responder/requestor).
-pub const CERT_HASH_LEN: usize = 8;
-/// `HashId20` length in bytes — `serialNumberHash`.
-pub const SERIAL_HASH_LEN: usize = 20;
+/// Smallest length of a `HashedId`, in bytes.
+pub const HASHED_ID_MIN: usize = 8;
+/// Largest length of a `HashedId`, in bytes.
+pub const HASHED_ID_MAX: usize = 64;
 
-/// How much of the digest to emit for a cert/serial hash field.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HashLen {
-    /// Full digest — used to check the hash mechanism against full-digest vectors.
-    Full,
-    /// `HashId8` — leading [`CERT_HASH_LEN`] bytes (cert identity hashes).
-    CertId8,
-    /// `HashId20` — leading [`SERIAL_HASH_LEN`] bytes (`serialNumberHash`).
-    SerialId20,
-}
-
-/// Error from [`hash`].
+/// Error from [`digest`] and [`hashed_id`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HashError {
     /// The hash algorithm id is not implemented in this reference build.
     UnsupportedAlg(i64),
+    /// The `HashedId` length is outside 8..64 or longer than the hash output.
+    BadLength(usize),
 }
 
 impl std::fmt::Display for HashError {
@@ -67,6 +49,8 @@ impl std::fmt::Display for HashError {
         match self {
             HashError::UnsupportedAlg(a) =>
                 write!(f, "unsupported C509 hash algorithm id {a}"),
+            HashError::BadLength(n) =>
+                write!(f, "HashedId length {n} is not in 8..64 or exceeds the hash output"),
         }
     }
 }
@@ -88,49 +72,66 @@ pub fn digest(alg: i64, data: &[u8]) -> Result<Vec<u8>, HashError> {
     Ok(out)
 }
 
-/// Compute the cert/serial hash of `data` under `alg`, truncated per `len`.
-///
-/// `CertId8`/`SerialId20` keep the leading [`CERT_HASH_LEN`]/[`SERIAL_HASH_LEN`]
-/// bytes of the digest; `Full` returns the whole digest.
-pub fn hash(alg: i64, data: &[u8], len: HashLen) -> Result<Vec<u8>, HashError> {
+/// Compute the `HashedId` of `data` under `alg`: the leading `len` bytes of the
+/// hash value. `len` MUST be in 8..64 and not longer than the hash output.
+pub fn hashed_id(alg: i64, data: &[u8], len: usize) -> Result<Vec<u8>, HashError> {
     let mut d = digest(alg, data)?;
-    let n = match len {
-        HashLen::Full => d.len(),
-        HashLen::CertId8 => CERT_HASH_LEN,
-        HashLen::SerialId20 => SERIAL_HASH_LEN,
-    };
-    d.truncate(n);
+    if !(HASHED_ID_MIN..=HASHED_ID_MAX).contains(&len) || len > d.len() {
+        return Err(HashError::BadLength(len));
+    }
+    d.truncate(len);
     Ok(d)
+}
+
+/// Whether a received `HashedId` identifies `data` under `alg`: the hash value
+/// of `data` is computed and its leading bytes, as many as `id` has, are
+/// compared with `id`.
+pub fn matches_hashed_id(alg: i64, data: &[u8], id: &[u8]) -> Result<bool, HashError> {
+    Ok(hashed_id(alg, data, id.len())? == id)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    // SHA-256("") = e3b0c44298fc1c14...; check full + HashId8 truncation.
+    // SHA-256("") = e3b0c44298fc1c14...
     const SHA256_EMPTY: &str =
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
     #[test]
-    fn sha256_full_and_truncated() {
-        let full = hash(SHA_256, b"", HashLen::Full).unwrap();
+    fn hashed_id_is_the_leading_bytes() {
+        let full = digest(SHA_256, b"").unwrap();
         assert_eq!(hex::encode(&full), SHA256_EMPTY);
+        for len in [8usize, 16, 20, 32] {
+            let id = hashed_id(SHA_256, b"", len).unwrap();
+            assert_eq!(id.as_slice(), &full[..len]);
+        }
+        assert_eq!(hex::encode(hashed_id(SHA_256, b"", 8).unwrap()), "e3b0c44298fc1c14");
+    }
 
-        let cert = hash(SHA_256, b"", HashLen::CertId8).unwrap();
-        assert_eq!(cert.len(), CERT_HASH_LEN);
-        assert_eq!(cert.as_slice(), &full[..CERT_HASH_LEN]);
-        assert_eq!(hex::encode(&cert), "e3b0c44298fc1c14");
+    #[test]
+    fn hashed_id_length_limits() {
+        assert_eq!(hashed_id(SHA_256, b"", 7), Err(HashError::BadLength(7)));
+        // Longer than the SHA-256 output.
+        assert_eq!(hashed_id(SHA_256, b"", 33), Err(HashError::BadLength(33)));
+        assert_eq!(hashed_id(SHA_512, b"", 64).unwrap().len(), 64);
+        assert_eq!(hashed_id(SHA_512, b"", 65), Err(HashError::BadLength(65)));
+    }
 
-        let serial = hash(SHA_256, b"", HashLen::SerialId20).unwrap();
-        assert_eq!(serial.len(), SERIAL_HASH_LEN);
-        assert_eq!(serial.as_slice(), &full[..SERIAL_HASH_LEN]);
+    #[test]
+    fn receiver_compares_as_many_bytes_as_received() {
+        let full = digest(SHA_256, b"abc").unwrap();
+        assert_eq!(matches_hashed_id(SHA_256, b"abc", &full[..8]), Ok(true));
+        assert_eq!(matches_hashed_id(SHA_256, b"abc", &full[..16]), Ok(true));
+        assert_eq!(matches_hashed_id(SHA_256, b"abd", &full[..16]), Ok(false));
+        // Not a prefix: the trailing bytes do not identify the data.
+        assert_eq!(matches_hashed_id(SHA_256, b"abc", &full[16..]), Ok(false));
+        assert_eq!(matches_hashed_id(SHA_256, b"abc", &full[..4]), Err(HashError::BadLength(4)));
     }
 
     #[test]
     fn unsupported_alg_errors() {
-        assert_eq!(hash(SHAKE128, b"x", HashLen::Full),
-                   Err(HashError::UnsupportedAlg(SHAKE128)));
-        assert!(matches!(hash(SHAKE256, b"x", HashLen::Full),
-                         Err(HashError::UnsupportedAlg(_))));
+        assert_eq!(digest(SHAKE128, b"x"), Err(HashError::UnsupportedAlg(SHAKE128)));
+        assert!(matches!(hashed_id(SHAKE256, b"x", 8), Err(HashError::UnsupportedAlg(_))));
     }
 }
