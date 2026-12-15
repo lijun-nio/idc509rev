@@ -475,7 +475,7 @@ The `crlExtensions` field contains extensions for the CRL.  This document define
 | TBD14 (132) | issuingDistributionPoint | {{RFC5280, Section 5.2.5}}  | extension `issuingDistributionPoint` in `crlExtensions` ({{ext-issuing-dp}}); an indirect CRL is represented by `authoritySubject` and the per-issuer `issuer` field (see below) |
 | 29   | freshestCRL              | {{RFC5280, Section 5.2.6}}  | extension `freshestCRL` in `crlExtensions` ({{ext-freshest-crl}}) |
 | -    | authorityInfoAccess      | {{RFC5280, Section 5.2.7}}  | Not supported (registry value 9) |
-| -    | orderedList              | OID 2.5.29.56 (ITU-T X.509, Section 9.5.2.5) | bit 0 of `flags` (ascSerialNum); - (ascRevDate) |
+| -    | orderedList              | OID 2.5.29.47 (ITU-T X.509, Section 9.5.2.5) | bit 0 of `flags` (ascSerialNum); - (ascRevDate) |
 | -    | toBeRevoked              | OID 2.5.29.58 (ITU-T X.509, Section 9.5.2.6) | Not supported |
 | -    | revokedGroups            | OID 2.5.29.59 (ITU-T X.509, Section 9.5.2.7) | Not supported |
 {: #tab-crlExt title="CRL extensions and their equivalents"}
