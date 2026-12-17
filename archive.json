@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-15T17:28:43.548612+00:00",
+  "timestamp": "2026-12-17T03:49:18.124699+00:00",
   "repo": "lijun-nio/idc509rev",
   "labels": [
     {
@@ -1415,7 +1415,7 @@
       "labels": [],
       "body": "Background:\n\nExtension 2.5.29.59 is id-ce-revokedGroups. It is an ITU-T X.509 CRL extension; RFC 5280 doesn't define it.\n\n```\nToBeRevokedSyntax ::= SEQUENCE SIZE (1..MAX) OF ToBeRevokedGroup\n\nToBeRevokedGroup ::= SEQUENCE {\n  certificateIssuer  [0] GeneralName OPTIONAL,\n  reasonInfo         [1] ReasonInfo OPTIONAL,\n  revocationTime         GeneralizedTime,   -- when the revocation will take effect\n  certificateGroup       CertificateGroup,\n  ... }\n\nCertificateGroup ::= CHOICE {\n  serialNumbers      [0] CertificateSerialNumbers,\n  serialNumberRange  [1] CertificateGroupNumberRange,   -- startingNumber, endingNumber\n  nameSubtree        [2] GeneralName,\n  ... }\n\nCertificateGroupNumberRange ::= SEQUENCE {\n  startingNumber  [0]  INTEGER,\n  endingNumber    [1]  INTEGER,\n  ... }\n```\n\nIn the X.509 PKI where the serial numbers are in general random values, serialNumber range revocation is not useful. However, this changes in the Merkle Tree Certificate (MTC) PKI. And since MTC is one of the PKI structures in PQC era, we need to support it too.",
       "createdAt": "2026-12-15T05:23:32Z",
-      "updatedAt": "2026-12-15T14:54:32Z",
+      "updatedAt": "2026-12-16T07:56:28Z",
       "closedAt": null,
       "comments": [
         {
@@ -1456,11 +1456,34 @@
         {
           "author": "lijun-nio",
           "authorAssociation": "OWNER",
-          "body": "We need more discussion about the support of C509 certificates. It is quite different than the traditional PKI.\nA CA (co-signer) may have 1 to 2^16 - 1 active logs, each log has an ID, and leafs with index 1...n (<= 2^48 - 1), the serial number of a leaf is constructed as SN = log-id << 48 || leaf-index.\n\nIf we have one PerIssuerRevokedCerts for each CA, then each entry have the SN. This is not efficient:\n1) the log-id  (1-2 bytes per entry) is redundant.\n2) finding whether a serial number is in the list is efficient.\n\nAnother approach is to define a new NameVariant type, for the issuer field. The name name values consists then an array [X.509/C509 Name, internal-id (log id in case MTC)]\n\n",
+          "body": "We need more discussion about the support of MTC certificates. It is quite different than the traditional PKI.\nA CA (co-signer) may have 1 to 2^16 - 1 active logs, each log has an ID, and leafs with index 1...n (<= 2^48 - 1), the serial number of a leaf is constructed as SN = log-id << 48 || leaf-index.\n\nIf we have one PerIssuerRevokedCerts for each CA, then each entry have the SN. This is not efficient:\n1) the log-id  (1-2 bytes per entry) is redundant.\n2) finding whether a serial number is in the list is efficient.\n\nAnother approach is to define a new NameVariant type, for the issuer field. The name name values consists then an array [X.509/C509 Name, internal-id (log id in case MTC)]\n\n",
           "createdAt": "2026-12-15T14:54:32Z",
-          "updatedAt": "2026-12-15T14:54:32Z"
+          "updatedAt": "2026-12-16T07:56:28Z"
+        },
+        {
+          "author": "lijun-nio",
+          "authorAssociation": "OWNER",
+          "body": "I discussed this with our internal embedded programming engineer. For 32bit or 64 bit chips, it is more efficient to process the 64-bit integer (uint_64) than 48-bit integer. So the decision bases on how we balance between\n\n1) efficient and simple structure but more storage space\nvs \n2) less efficient and complex structure but less storage space (25% less)",
+          "createdAt": "2026-12-16T07:55:41Z",
+          "updatedAt": "2026-12-16T07:55:41Z"
         }
       ]
+    },
+    {
+      "number": 45,
+      "id": "I_kwDOTDu4zs8AAAABpAPmQA",
+      "title": "Ordering for serial numbers in CRL",
+      "url": "https://github.com/lijun-nio/idc509rev/issues/45",
+      "state": "OPEN",
+      "author": "lijun-nio",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "Currently there are two options: either **ordered** or **unordered.******\n\nWe shall discuss whether we accept only the **ordered** option. As base of this discussion we should find out the use cases where unordered serial numbers will be used.",
+      "createdAt": "2026-12-16T07:49:08Z",
+      "updatedAt": "2026-12-16T07:49:08Z",
+      "closedAt": null,
+      "comments": []
     }
   ],
   "pulls": [
@@ -2377,13 +2400,13 @@
       "labels": [],
       "body": "See #39 ",
       "createdAt": "2026-11-30T19:20:35Z",
-      "updatedAt": "2026-12-15T15:09:37Z",
+      "updatedAt": "2026-12-15T20:35:00Z",
       "baseRepository": "lijun-nio/idc509rev",
       "baseRefName": "main",
       "baseRefOid": "8a34532641a6ab7a62e40a8480574435a289a4fe",
       "headRepository": "lijun-nio/idc509rev",
       "headRefName": "ligefei-feedback",
-      "headRefOid": "89477e6f0a5426a0ff762b64ecce46c0e954fdce",
+      "headRefOid": "ae7e103f4424f059928eb01aa1adb7e7f8760250",
       "closedAt": null,
       "mergedAt": null,
       "mergedBy": null,
@@ -2472,6 +2495,20 @@
           "body": "> A few comments to consider in the future (we can open new issues after merging the PR):\r\n> \r\n>     * Commit [0758365](https://github.com/lijun-nio/idc509rev/commit/07583658f0e1d3b79fab7555a3cf0d44293a199e)\r\n>       In the new Section \"Revocation Date\", I think that the first two paragraphs can be editorially simplified by drawing a hard line between:\r\n>       \r\n>       * This is how it works here and what these fields mean here ...\r\n>       * By comparison, analogous information is provided in X.509 CRL/OCSP messages as follows ...\r\n>       \r\n>       In the current text, I found the two things quite intertwined and requiring to read the text multiple times to understand.\r\n>       I am also not sure of the meaning of \"the date on which the issuer processed the revocation\", although it seems to mean the date when the present CRL/OCSP response is produced.\r\n>       Examples of field values in the different possible circumstances would also help (e.g., when the certificate has to be considered revoked starting from the revocation processing, or instead from a earlier time).\r\n> \r\n>     * commit [363c431](https://github.com/lijun-nio/idc509rev/commit/363c431ed71c98b500e75d2a0e753ea06f9c0555)\r\n>       The new text says:\r\n>       > If a serial number appears more than once in `revokedCerts` or `removedFromCRLCerts`, or in both, the result of a lookup is undefined.\r\n>       \r\n>       \r\n>       An altertive is that, after the first occurrence of a serial number, the consumer must ignore any additional occurrence.\r\n\r\nSee the new commit.",
           "createdAt": "2026-12-15T15:09:37Z",
           "updatedAt": "2026-12-15T15:09:37Z"
+        },
+        {
+          "author": "marco-tiloca-sics",
+          "authorAssociation": "COLLABORATOR",
+          "body": "> See the new commit.\r\n\r\n* On the revocation date: thank you! Much better and clearer.\r\n\r\n* On the repeated serial number: one nit. s/the consumer must ignore/the consumer MUST ignore",
+          "createdAt": "2026-12-15T18:50:18Z",
+          "updatedAt": "2026-12-15T18:50:18Z"
+        },
+        {
+          "author": "xipki",
+          "authorAssociation": "COLLABORATOR",
+          "body": "> > See the new commit.\r\n> \r\n>     * On the revocation date: thank you! Much better and clearer.\r\n> \r\n>     * On the repeated serial number: one nit. s/the consumer must ignore/the consumer MUST ignore\r\n\r\nFixed",
+          "createdAt": "2026-12-15T20:35:00Z",
+          "updatedAt": "2026-12-15T20:35:00Z"
         }
       ],
       "reviews": [
